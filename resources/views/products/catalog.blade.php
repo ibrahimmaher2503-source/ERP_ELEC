@@ -120,7 +120,11 @@
                                             <flux:menu.item :href="route('products.show', $product->id)" icon="eye" wire:navigate>تفاصيل الصنف</flux:menu.item>
                                             @if ($canUpdate)<flux:menu.item :href="route('products.edit', $product->id)" icon="pencil-square" wire:navigate>تعديل البيانات</flux:menu.item>@endif
                                             @if ($canPrices && \Illuminate\Support\Facades\Route::has('products.prices'))<flux:menu.item :href="route('products.prices', $product->id)" icon="banknotes" wire:navigate>أسعار البيع المعتمدة</flux:menu.item>@endif
-                                            @if ($canStatus)<flux:menu.item wire:click="changeStatus({{ $product->id }}, {{ $product->version }})" icon="power">{{ $product->active ? 'تعطيل الصنف' : 'تفعيل الصنف' }}</flux:menu.item>@endif
+                                            @if ($canStatus)
+                                                <flux:menu.item wire:click="changeStatus({{ $product->id }}, {{ $product->version }})" icon="power">{{ $product->active ? 'تعطيل الصنف' : 'تفعيل الصنف' }}</flux:menu.item>
+                                                <flux:menu.separator />
+                                                <flux:menu.item wire:click="deleteProduct({{ $product->id }}, {{ $product->version }})" wire:confirm="هل أنت متأكد من حذف الصنف «{{ $product->name }}» نهائياً؟ (لن يُحذف إذا كان مرتبطاً بحركات مخزون أو فواتير أو عروض)" icon="trash" variant="danger">حذف الصنف</flux:menu.item>
+                                            @endif
                                         </flux:menu>
                                     </flux:dropdown>
                                 </div></td>
@@ -142,10 +146,21 @@
         </x-ui.panel>
 
         <aside class="space-y-4">
-            <x-ui.panel>
-                <div class="flex items-center justify-between gap-3">
+            <x-ui.panel x-data="{ allExpanded: false }">
+                <div class="flex items-center justify-between gap-2">
                     <flux:heading size="lg">التصنيفات</flux:heading>
-                    <flux:button :href="route('products.categories')" variant="ghost" size="sm" icon="arrow-top-right-on-square" aria-label="إدارة التصنيفات" wire:navigate />
+                    <div class="flex items-center gap-1">
+                        <flux:button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            x-on:click="allExpanded = !allExpanded; $dispatch('category-tree-toggle-all', { open: allExpanded })"
+                            x-bind:title="allExpanded ? 'طي كل المجموعات' : 'فتح كل المجموعات'"
+                        >
+                            <span x-text="allExpanded ? 'طي الكل' : 'فتح الكل'">فتح الكل</span>
+                        </flux:button>
+                        <flux:button :href="route('products.categories')" variant="ghost" size="sm" icon="arrow-top-right-on-square" aria-label="إدارة التصنيفات" wire:navigate />
+                    </div>
                 </div>
                 <div class="mt-4 space-y-1">
                     <button type="button" wire:click="$set('categoryFilter', '')" @class(['flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-start text-sm', 'bg-blue-50 font-semibold text-blue-800' => ! $categoryFilter, 'text-slate-600 hover:bg-slate-50' => (bool) $categoryFilter]) aria-pressed="{{ ! $categoryFilter ? 'true' : 'false' }}">

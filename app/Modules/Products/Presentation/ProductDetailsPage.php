@@ -4,6 +4,7 @@ namespace App\Modules\Products\Presentation;
 
 use App\Modules\Products\Application\Contracts\ProductsApi;
 use App\Modules\Products\Application\ProductAccess;
+use App\Modules\Products\Application\ProductActions;
 use App\Modules\Products\Domain\Product;
 use App\Modules\Products\Domain\ProductHistoryReader;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,14 @@ class ProductDetailsPage extends Component
     public function boot(): void
     {
         app(ProductAccess::class)->authorize(auth()->id(), 'M02.product_view');
+    }
+
+    public function deleteProduct(int $version)
+    {
+        app(ProductActions::class)->delete(auth()->id(), $this->productId, $version);
+        session()->flash('status', 'تم حذف الصنف بنجاح.');
+
+        return $this->redirectRoute('products.index', navigate: true);
     }
 
     public function render()
@@ -51,6 +60,7 @@ class ProductDetailsPage extends Component
             'media' => $product->media,
             'audit' => app(ProductHistoryReader::class)->forProduct($product->id),
             'canUpdate' => $access->allows($actor, 'M02.product_update'),
+            'canStatus' => $access->allows($actor, 'M02.product_status'),
             'canNotes' => $canNotes,
             'canMedia' => true,
             'canPrices' => $canPrices,

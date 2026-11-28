@@ -7,6 +7,7 @@ use App\Modules\Products\Domain\Category;
 use App\Modules\Products\Domain\Product;
 use App\Modules\Products\Domain\ProductChanged;
 use App\Modules\Products\Domain\Unit;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -167,5 +168,59 @@ class ProductActions
 
             return $product;
         });
+    }
+
+    public function delete(int $actorId, int $id, int $version): void
+    {
+        $mediaPaths = [];
+
+        try {
+            DB::transaction(function () use ($actorId, $id, $version, &$mediaPaths) {
+                DB::select('SELECT pg_advisory_xact_lock(20401)');
+                app(ProductAccess::class)->authorize($actorId, 'M02.product_status');
+                $product = Product::lockForUpdate()->findOrFail($id);
+                if ($product->version !== $version) {
+                    throw ValidationException::withMessages(['status' => 'تغير الصنف. حدّث الصفحة قبل الحذف.']);
+                }
+
+                $unconstrainedRefs = [
+                    'quotation_lines' => 'عروض الأسعار',
+                    'sales_order_lines' => 'أوامر البيع',
+                    'sales_return_lines' => 'مرتجعات المبيعات',
+                    'purchase_return_lines' => 'مرتجعات المشتريات',
+                ];
+                foreach ($unconstrainedRefs as $table => $label) {
+                    if (DB::getSchemaBuilder()->hasTable($table) && DB::table($table)->where('product_id', $id)->exists()) {
+                        throw ValidationException::withMessages([
+                            'status' => "لا يمكن حذف الصنف «{$product->name}» لأنه مرتبط بسجلات في {$label}. يمكنك تعطيله بدلاً من الحذف للحفاظ على السجل التاريخي.",
+                        ]);
+                    }
+                }
+
+                $before = $product->toArray();
+                $mediaPaths = DB::table('product_media')->where('product_id', $id)->pluck('path')->all();
+
+                DB::table('product_unit_conversions')->where('product_id', $id)->delete();
+                DB::table('product_media')->where('product_id', $id)->delete();
+                if (DB::getSchemaBuilder()->hasTable('product_sale_prices')) {
+                    DB::table('product_sale_prices')->where('product_id', $id)->delete();
+                }
+
+                $product->delete();
+
+                event(new ProductChanged($actorId, 'product', $id, 'deleted', $before, ['deleted' => true]));
+            });
+        } catch (QueryException $exception) {
+            if ((string) $exception->getCode() === '23503') {
+                throw ValidationException::withMessages([
+                    'status' => 'لا يمكن حذف هذا الصنف لأنه مرتبط بحركات مخزون أو مشتريات أو فواتير أو صيانة أو ورش. يمكنك تعطيله (أرشفته) بدلاً من الحذف للحفاظ على سلامة البيانات.',
+                ]);
+            }
+            throw $exception;
+        }
+
+        foreach ($mediaPaths as $path) {
+            Storage::disk('local')->delete($path);
+        }
     }
 }

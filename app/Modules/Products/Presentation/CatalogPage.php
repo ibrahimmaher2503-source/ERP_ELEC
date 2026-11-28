@@ -65,6 +65,13 @@ class CatalogPage extends Component
         session()->flash('status', 'تم تحديث حالة الصنف.');
     }
 
+    public function deleteProduct(int $id, int $version): void
+    {
+        app(ProductActions::class)->delete(auth()->id(), $id, $version);
+        $this->selected = array_values(array_filter($this->selected, fn ($sid) => (int) $sid !== $id));
+        session()->flash('status', 'تم حذف الصنف بنجاح.');
+    }
+
     private function filters(): array
     {
         return collect(['search', 'categoryFilter', 'brandFilter', 'typeFilter', 'statusFilter', 'unitFilter'])->mapWithKeys(fn ($key) => [$key => $this->$key])->all();

@@ -14,6 +14,7 @@
         <x-slot:actions>
             @if ($canUpdate)<flux:button :href="route('products.edit', $product->id)" variant="primary" icon="pencil-square" wire:navigate>تعديل الصنف</flux:button>@endif
             @if ($canPrices && \Illuminate\Support\Facades\Route::has('products.prices'))<flux:button :href="route('products.prices', $product->id)" icon="banknotes" wire:navigate>إدارة الأسعار</flux:button>@endif
+            @if ($canStatus ?? false)<flux:button type="button" variant="danger" icon="trash" wire:click="deleteProduct({{ $product->version }})" wire:confirm="هل أنت متأكد من حذف الصنف «{{ $product->name }}» نهائياً؟">حذف الصنف</flux:button>@endif
             <flux:button :href="route('products.index')" icon="arrow-right" wire:navigate>العودة للأصناف</flux:button>
         </x-slot:actions>
     </x-page.heading>
