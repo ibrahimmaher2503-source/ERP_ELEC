@@ -29,6 +29,7 @@
         "zod": "^4.1.8"
     },
     "dependencies": {
-        "@laravel/passkeys": "^0.2.0"
+        "@laravel/passkeys": "^0.2.0",
+        "leaflet": "^1.9.4"
     }
 }

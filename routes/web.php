@@ -10,7 +10,9 @@ use App\Modules\Accounting\Presentation\FinancialReportsPage;
 use App\Modules\Accounting\Presentation\FinancialSetupPage;
 use App\Modules\Accounting\Presentation\JournalPdfController;
 use App\Modules\Accounting\Presentation\PartnerAccountsPage;
+use App\Modules\Attendance\Presentation\AttendanceDailyExportController;
 use App\Modules\Attendance\Presentation\AttendanceExportController;
+use App\Modules\Attendance\Presentation\AttendanceMobileApkDownloadController;
 use App\Modules\Attendance\Presentation\AttendancePage;
 use App\Modules\FieldMaintenance\Presentation\MaintenanceDownloadController;
 use App\Modules\FieldMaintenance\Presentation\MaintenancePage;
@@ -136,6 +138,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('service-contract-evidence/{document}', [ServiceContractDownloadController::class, 'evidence'])->whereNumber('document')->name('service-contracts.evidence');
     Route::get('service-contract-documents/{revision}', [ServiceContractDownloadController::class, 'official'])->whereNumber('revision')->name('service-contracts.official');
     Route::get('attendance', AttendancePage::class)->name('attendance.index');
+    Route::get('attendance/daily-export', AttendanceDailyExportController::class)->name('attendance.daily-export');
+    Route::get('attendance/mobile-app/download', AttendanceMobileApkDownloadController::class)->name('attendance.mobile-apk');
     Route::get('attendance/{employee}/{month}/export', AttendanceExportController::class)->whereNumber('employee')->where('month', '[0-9]{4}-[0-9]{2}')->name('attendance.export');
     Route::get('organization/employees', EmployeesPage::class)->name('organization.employees');
     Route::get('organization/employees/{employee}', EmployeeProfilePage::class)->whereNumber('employee')->name('organization.employees.show');

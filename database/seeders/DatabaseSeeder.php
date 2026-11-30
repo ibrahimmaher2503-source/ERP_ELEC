@@ -14,6 +14,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(AdministratorPermissionsSeeder::class);
+
         if (app()->environment(['local', 'testing'])) {
             $this->call(EgyptMarketDemoSeeder::class);
         }

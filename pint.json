@@ -1,4 +1,4 @@
 {
     "preset": "laravel",
-    "exclude": [".tools", ".local", "artifacts"]
+    "exclude": [".tools", ".local", ".tmp", "work", "framework-cache", "artifacts", "mobile"]
 }

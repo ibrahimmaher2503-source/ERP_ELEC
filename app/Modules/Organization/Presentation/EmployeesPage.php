@@ -3,6 +3,7 @@
 namespace App\Modules\Organization\Presentation;
 
 use App\Modules\Organization\Application\Contracts\AuthorizeRequest;
+use App\Modules\Organization\Application\Contracts\ContractException;
 use App\Modules\Organization\Application\Contracts\OrganizationApi;
 use App\Modules\Organization\Application\EmployeeActions;
 use Illuminate\Support\Facades\DB;
@@ -34,13 +35,16 @@ final class EmployeesPage extends Component
 
     public bool $editing = false;
 
-    public array $form = ['branch_id' => '', 'code' => '', 'name' => '', 'starts_on' => '', 'ends_on' => null, 'job_title' => '', 'active' => true];
+    public array $form = ['branch_id' => '', 'code' => '', 'name' => '', 'starts_on' => '', 'ends_on' => null, 'job_title' => '', 'user_id' => '', 'active' => true];
 
     #[Locked]
     public ?int $employeeId = null;
 
     #[Locked]
     public int $version = 0;
+
+    #[Locked]
+    public ?int $existingUserId = null;
 
     public function updatedSearch(): void
     {
@@ -96,7 +100,8 @@ final class EmployeesPage extends Component
     public function create(): void
     {
         abort_unless($this->branches('M01.employee_manage'), 403);
-        $this->reset('form', 'employeeId', 'version');
+        $this->reset('form', 'employeeId', 'version', 'existingUserId');
+        $this->form['active'] = true;
         $this->resetValidation();
         $this->editing = true;
     }
@@ -108,7 +113,9 @@ final class EmployeesPage extends Component
         app(OrganizationApi::class)->authorize(new AuthorizeRequest(auth()->id(), 'M01.employee_manage', (int) $r->branch_id));
         $this->employeeId = $id;
         $this->version = (int) $r->version;
+        $this->existingUserId = $r->user_id ? (int) $r->user_id : null;
         $this->form = array_intersect_key((array) $r, $this->form);
+        $this->form['user_id'] = $r->user_id ? (string) $r->user_id : '';
         $this->resetValidation();
         $this->editing = true;
     }
@@ -118,7 +125,9 @@ final class EmployeesPage extends Component
         $data = $this->form;
         $data['branch_id'] = (int) $data['branch_id'];
         $data['ends_on'] = $data['ends_on'] ?: null;
-        if ($this->employeeId) {
+        if ($this->canLinkUserForBranch($data['branch_id'])) {
+            $data['user_id'] = ! empty($data['user_id']) ? (int) $data['user_id'] : null;
+        } elseif ($this->employeeId) {
             $data['user_id'] = DB::table('organization_employees')->where('id', $this->employeeId)->value('user_id');
         } else {
             $data['user_id'] = null;
@@ -126,6 +135,20 @@ final class EmployeesPage extends Component
         app(EmployeeActions::class)->save(auth()->id(), $this->employeeId, $this->version, $data);
         $this->editing = false;
         session()->flash('status', 'تم حفظ بيانات الموظف.');
+    }
+
+    private function canLinkUserForBranch(int $branchId): bool
+    {
+        if ($branchId < 1) {
+            return false;
+        }
+        try {
+            app(OrganizationApi::class)->authorize(new AuthorizeRequest(auth()->id(), 'M01.user_view', $branchId));
+
+            return true;
+        } catch (ContractException) {
+            return false;
+        }
     }
 
     private function branches(string $permission): array
@@ -150,6 +173,21 @@ final class EmployeesPage extends Component
             ->orderBy(in_array($this->sort, ['code', 'name', 'starts_on', 'job_title'], true) ? $this->sort : 'code', $this->direction === 'desc' ? 'desc' : 'asc')->orderBy('id')
             ->paginate(in_array($this->perPage, [10, 25, 50, 100], true) ? $this->perPage : 25);
 
-        return view('organization.employees', ['rows' => $rows, 'branches' => $branches, 'stats' => $stats, 'jobTitles' => $jobTitles, 'today' => $today, 'manageBranches' => $this->branches('M01.employee_manage')]);
+        $formBranchId = (int) ($this->form['branch_id'] ?? 0);
+        $canLinkUser = $this->editing && $this->canLinkUserForBranch($formBranchId);
+        $linkableUsers = $canLinkUser
+            ? app(OrganizationApi::class)->linkableUsersForBranch(auth()->id(), $formBranchId, $this->existingUserId)
+            : [];
+
+        return view('organization.employees', [
+            'rows' => $rows,
+            'branches' => $branches,
+            'stats' => $stats,
+            'jobTitles' => $jobTitles,
+            'today' => $today,
+            'manageBranches' => $this->branches('M01.employee_manage'),
+            'canLinkUser' => $canLinkUser,
+            'linkableUsers' => $linkableUsers,
+        ]);
     }
 }

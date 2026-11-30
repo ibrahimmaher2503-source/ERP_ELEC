@@ -93,14 +93,17 @@ use App\Modules\Treasury\Application\TreasuryService;
 use App\Modules\WorkshopRepairs\Application\Contracts\WorkshopApi;
 use App\Modules\WorkshopRepairs\Application\WorkshopService;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -233,6 +236,26 @@ class AppServiceProvider extends ServiceProvider
             $view->with('organizationCompany', auth()->check()
                 ? app(OrganizationAccess::class)->companyIdentity(auth()->user())
                 : null);
+        });
+
+        RateLimiter::for('attendance-login', function (Request $request) {
+            $email = mb_strtolower(trim((string) $request->input('email', '')));
+
+            return Limit::perMinute(15)->by(($request->ip() ?? '0.0.0.0').'|'.$email);
+        });
+
+        RateLimiter::for('attendance-write', function (Request $request) {
+            $auth = $request->attributes->get('attendance_mobile_auth');
+            $key = is_array($auth) ? 'user:'.($auth['user']['id'] ?? '0') : 'ip:'.($request->ip() ?? '0.0.0.0');
+
+            return Limit::perMinute(30)->by($key);
+        });
+
+        RateLimiter::for('attendance-read', function (Request $request) {
+            $auth = $request->attributes->get('attendance_mobile_auth');
+            $key = is_array($auth) ? 'user:'.($auth['user']['id'] ?? '0') : 'ip:'.($request->ip() ?? '0.0.0.0');
+
+            return Limit::perMinute(120)->by($key);
         });
     }
 

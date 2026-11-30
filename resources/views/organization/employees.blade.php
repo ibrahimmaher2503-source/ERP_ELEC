@@ -108,7 +108,7 @@
             </div>
             <flux:input label="الاسم الكامل" wire:model="form.name" required maxlength="200" minlength="2" />
             <div class="grid gap-4 sm:grid-cols-2">
-                <flux:select label="الفرع" wire:model="form.branch_id" :disabled="(bool)$employeeId" required>
+                <flux:select label="الفرع" wire:model.live="form.branch_id" :disabled="(bool)$employeeId" required>
                     <option value="">اختر الفرع</option>
                     @foreach($manageBranches as $b)<option value="{{ $b['id'] }}">{{ $b['name'] }}</option>@endforeach
                 </flux:select>
@@ -116,6 +116,14 @@
             </div>
             <flux:input label="المسمى الوظيفي (اختياري)" wire:model="form.job_title" maxlength="200" list="employee-job-titles" />
             <datalist id="employee-job-titles">@foreach($jobTitles as $title)<option value="{{ $title }}"></option>@endforeach</datalist>
+            @if($canLinkUser)
+                <flux:select label="حساب الدخول لتطبيق الحضور (اختياري)" wire:model="form.user_id">
+                    <option value="">بدون ربط بحساب دخول</option>
+                    @foreach($linkableUsers as $u)
+                        <option value="{{ $u['id'] }}">{{ $u['name'] }} ({{ $u['email'] }})</option>
+                    @endforeach
+                </flux:select>
+            @endif
             <div class="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
                 <flux:input type="date" label="بداية التوظيف" wire:model="form.starts_on" required />
                 <flux:input type="date" label="نهاية التوظيف (اختياري)" wire:model="form.ends_on" />

@@ -2,6 +2,8 @@
 
 namespace App\Modules\Organization\Application\Contracts;
 
+use App\Models\User;
+
 interface OrganizationApi
 {
     /** Authorized identity including inactive employment, for retained operational history. */
@@ -59,4 +61,28 @@ interface OrganizationApi
     public function permissionHolders(int $actorId, array $permissionCodes): array;
 
     public function listAllowedWarehouses(ListAllowedWarehousesRequest $request): ListAllowedWarehousesResult;
+
+    /** Authenticates an active, verified user linked to an active employee for mobile attendance. */
+    public function authenticateMobileEmployee(string $email, string $password, string $businessDate): array;
+
+    /** Verifies active user, email verification, session_version, and active employee employment for mobile Bearer tokens. */
+    public function verifyMobileSessionActor(int $userId, int $employeeId, int $expectedSessionVersion, ?string $businessDate = null): array;
+
+    /** Returns the User model instance owned by Organization for authenticated API request binding. */
+    public function findVerifiedActiveUser(int $userId): ?User;
+
+    /** Safe internal branch directory projection (id, code, name, address, active) for company 1. */
+    public function companyBranches(): array;
+
+    /** Scoped employee list across multiple authorized branches for M15/M01 HR directories. */
+    public function employeesByBranches(int $actor, array $branchIds, string $search = '', bool $activeOnly = false): array;
+
+    /** Active verified users in a branch eligible to be linked to an employee record. */
+    public function linkableUsersForBranch(int $actor, int $branchId, ?int $currentUserId = null): array;
+
+    /** Safe display names keyed by user id for an active verified ERP actor. */
+    public function userDisplayNames(int $actor, array $userIds): array;
+
+    /** True when the user is active, verified, and linked to an active employee on an active company branch. */
+    public function hasActiveLinkedEmployee(int $userId, ?string $businessDate = null): bool;
 }

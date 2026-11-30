@@ -12,7 +12,9 @@ final class AttendanceAccess
     {
         try {
             app(OrganizationApi::class)->authorize(new AuthorizeRequest($actor, 'M15.'.$permission, $branch));
-            abort_unless(app(OrganizationApi::class)->projectBranchMember($actor, $branch), 403);
+            if (! in_array($permission, ['view', 'geofence_manage', 'security_review', 'export'], true)) {
+                abort_unless(app(OrganizationApi::class)->projectBranchMember($actor, $branch), 403);
+            }
         } catch (ContractException $e) {
             abort($e->getCode(), 'صلاحية الحضور أو نطاق الفرع غير متاح.');
         }

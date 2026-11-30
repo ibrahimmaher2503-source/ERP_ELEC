@@ -13,6 +13,7 @@ use App\Modules\Organization\Application\Contracts\ListAllowedWarehousesRequest;
 use App\Modules\Organization\Application\Contracts\ListAllowedWarehousesResult;
 use App\Modules\Organization\Application\Contracts\OrganizationApi;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -293,6 +294,251 @@ final class OrganizationService implements OrganizationApi
         }
 
         return $result;
+    }
+
+    public function authenticateMobileEmployee(string $email, string $password, string $businessDate): array
+    {
+        Validator::make(['date' => $businessDate], ['date' => 'required|date_format:Y-m-d'])->validate();
+        $normalized = mb_strtolower(trim($email));
+        if ($normalized === '' || $password === '') {
+            return ['ok' => false, 'reason' => 'INVALID_CREDENTIALS'];
+        }
+        $user = DB::table('users')->whereRaw('lower(email) = ?', [$normalized])->first();
+        if (! $user || ! Hash::check($password, (string) $user->password)) {
+            return [
+                'ok' => false,
+                'reason' => 'INVALID_CREDENTIALS',
+                'user_id' => $user ? (int) $user->id : null,
+            ];
+        }
+        if (! $user->active) {
+            return ['ok' => false, 'reason' => 'ACCOUNT_INACTIVE', 'user_id' => (int) $user->id];
+        }
+        if (! $user->email_verified_at) {
+            return ['ok' => false, 'reason' => 'ACCOUNT_UNVERIFIED', 'user_id' => (int) $user->id];
+        }
+        $employee = DB::table('organization_employees')->where('user_id', $user->id)->first();
+        if (! $employee) {
+            return ['ok' => false, 'reason' => 'EMPLOYEE_NOT_LINKED', 'user_id' => (int) $user->id];
+        }
+        if (! $employee->active || $employee->starts_on > $businessDate || ($employee->ends_on !== null && $employee->ends_on < $businessDate)) {
+            return [
+                'ok' => false,
+                'reason' => 'EMPLOYEE_INACTIVE',
+                'user_id' => (int) $user->id,
+                'employee_id' => (int) $employee->id,
+                'branch_id' => (int) $employee->branch_id,
+            ];
+        }
+        $branch = DB::table('branches')->where('id', $employee->branch_id)->where('company_id', 1)->first(['id', 'code', 'name', 'address', 'active']);
+        if (! $branch || ! $branch->active) {
+            return [
+                'ok' => false,
+                'reason' => 'PRIMARY_BRANCH_INACTIVE',
+                'user_id' => (int) $user->id,
+                'employee_id' => (int) $employee->id,
+                'branch_id' => (int) $employee->branch_id,
+            ];
+        }
+
+        DB::table('users')->where('id', $user->id)->update(['last_login_at' => now()]);
+
+        return [
+            'ok' => true,
+            'user' => [
+                'id' => (int) $user->id,
+                'name' => (string) $user->name,
+                'email' => (string) $user->email,
+                'session_version' => (int) $user->session_version,
+            ],
+            'employee' => [
+                'id' => (int) $employee->id,
+                'code' => (string) $employee->code,
+                'name' => (string) $employee->name,
+                'branch_id' => (int) $employee->branch_id,
+                'job_title' => $employee->job_title,
+                'starts_on' => (string) $employee->starts_on,
+                'ends_on' => $employee->ends_on,
+                'active' => (bool) $employee->active,
+            ],
+            'primary_branch' => [
+                'id' => (int) $branch->id,
+                'code' => (string) $branch->code,
+                'name' => (string) $branch->name,
+                'address' => $branch->address,
+                'active' => (bool) $branch->active,
+            ],
+        ];
+    }
+
+    public function verifyMobileSessionActor(int $userId, int $employeeId, int $expectedSessionVersion, ?string $businessDate = null): array
+    {
+        if ($businessDate !== null) {
+            Validator::make(['date' => $businessDate], ['date' => 'required|date_format:Y-m-d'])->validate();
+        }
+        $user = DB::table('users')->where('id', $userId)->first();
+        if (! $user || ! $user->active || ! $user->email_verified_at) {
+            return ['ok' => false, 'reason' => 'ACCOUNT_INACTIVE'];
+        }
+        if ((int) $user->session_version !== $expectedSessionVersion) {
+            return ['ok' => false, 'reason' => 'SESSION_REVOKED'];
+        }
+        $employee = DB::table('organization_employees')
+            ->where('id', $employeeId)
+            ->where('user_id', $userId)
+            ->first();
+        if (! $employee || ! $employee->active) {
+            return ['ok' => false, 'reason' => 'EMPLOYEE_INACTIVE'];
+        }
+        if ($businessDate !== null && ($employee->starts_on > $businessDate || ($employee->ends_on !== null && $employee->ends_on < $businessDate))) {
+            return ['ok' => false, 'reason' => 'EMPLOYEE_OUTSIDE_EMPLOYMENT_DATES'];
+        }
+        $branch = DB::table('branches')->where('id', $employee->branch_id)->where('company_id', 1)->first(['id', 'code', 'name', 'address', 'active']);
+        if (! $branch) {
+            return ['ok' => false, 'reason' => 'PRIMARY_BRANCH_NOT_FOUND'];
+        }
+
+        return [
+            'ok' => true,
+            'user' => [
+                'id' => (int) $user->id,
+                'name' => (string) $user->name,
+                'email' => (string) $user->email,
+                'session_version' => (int) $user->session_version,
+            ],
+            'employee' => [
+                'id' => (int) $employee->id,
+                'code' => (string) $employee->code,
+                'name' => (string) $employee->name,
+                'branch_id' => (int) $employee->branch_id,
+                'job_title' => $employee->job_title,
+                'starts_on' => (string) $employee->starts_on,
+                'ends_on' => $employee->ends_on,
+                'active' => (bool) $employee->active,
+            ],
+            'primary_branch' => [
+                'id' => (int) $branch->id,
+                'code' => (string) $branch->code,
+                'name' => (string) $branch->name,
+                'address' => $branch->address,
+                'active' => (bool) $branch->active,
+            ],
+        ];
+    }
+
+    public function findVerifiedActiveUser(int $userId): ?User
+    {
+        $user = $userId > 0 ? User::find($userId) : null;
+        if (! $user?->active || ! $user->email_verified_at) {
+            return null;
+        }
+
+        return $user;
+    }
+
+    public function companyBranches(): array
+    {
+        return DB::table('branches')
+            ->where('company_id', 1)
+            ->orderBy('name')
+            ->get(['id', 'code', 'name', 'address', 'active'])
+            ->map(fn ($b) => [
+                'id' => (int) $b->id,
+                'code' => (string) $b->code,
+                'name' => (string) $b->name,
+                'address' => $b->address,
+                'active' => (bool) $b->active,
+            ])
+            ->all();
+    }
+
+    public function employeesByBranches(int $actor, array $branchIds, string $search = '', bool $activeOnly = false): array
+    {
+        $actorModel = $this->actor($actor);
+        $access = app(PermissionAccess::class);
+        $ids = array_values(array_unique(array_filter(array_map('intval', $branchIds), fn ($id) => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        foreach ($ids as $branchId) {
+            if (! $access->allows($actorModel, 'M15.view', $branchId) && ! $access->allows($actorModel, 'M01.employee_view', $branchId)) {
+                throw new ContractException(ErrorCode::Forbidden, 'العملية أو النطاق غير مصرح بهما.');
+            }
+        }
+        abort_unless(mb_strlen($search) <= 200 && ! str_contains($search, "\0"), 422);
+
+        return DB::table('organization_employees')
+            ->whereIn('branch_id', $ids)
+            ->when($activeOnly, fn ($q) => $q->where('active', true))
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'ilike', '%'.$search.'%')->orWhere('code', 'ilike', '%'.$search.'%')))
+            ->orderBy('code')
+            ->limit(500)
+            ->get(['id', 'code', 'name', 'branch_id', 'user_id', 'job_title', 'starts_on', 'ends_on', 'active'])
+            ->map(fn ($r) => (array) $r)
+            ->all();
+    }
+
+    public function linkableUsersForBranch(int $actor, int $branchId, ?int $currentUserId = null): array
+    {
+        $this->authorize(new AuthorizeRequest($actor, 'M01.user_view', $branchId));
+
+        return DB::table('users as u')
+            ->where('u.active', true)
+            ->whereNotNull('u.email_verified_at')
+            ->where(function ($q) use ($branchId): void {
+                $q->whereExists(fn ($s) => $s->selectRaw('1')->from('user_branch_scopes as bs')->whereColumn('bs.user_id', 'u.id')->where('bs.branch_id', $branchId))
+                    ->orWhereExists(fn ($r) => $r->selectRaw('1')->from('user_roles as ur')->join('roles as ro', 'ro.id', '=', 'ur.role_id')->whereColumn('ur.user_id', 'u.id')->where('ro.code', 'Administrator'));
+            })
+            ->where(function ($q) use ($currentUserId): void {
+                $q->whereNotExists(fn ($e) => $e->selectRaw('1')->from('organization_employees as emp')->whereColumn('emp.user_id', 'u.id'));
+                if ($currentUserId !== null && $currentUserId > 0) {
+                    $q->orWhere('u.id', $currentUserId);
+                }
+            })
+            ->orderBy('u.name')
+            ->get(['u.id', 'u.name', 'u.email'])
+            ->map(fn ($u) => ['id' => (int) $u->id, 'name' => (string) $u->name, 'email' => (string) $u->email])
+            ->all();
+    }
+
+    public function userDisplayNames(int $actor, array $userIds): array
+    {
+        $this->actor($actor);
+        $ids = array_values(array_unique(array_filter(array_map('intval', $userIds), fn ($id) => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+
+        return DB::table('users')->whereIn('id', $ids)->pluck('name', 'id')->all();
+    }
+
+    public function hasActiveLinkedEmployee(int $userId, ?string $businessDate = null): bool
+    {
+        if ($userId < 1) {
+            return false;
+        }
+        if ($businessDate !== null) {
+            Validator::make(['date' => $businessDate], ['date' => 'required|date_format:Y-m-d'])->validate();
+        }
+        $date = $businessDate ?? now('Africa/Cairo')->toDateString();
+
+        $user = DB::table('users')->where('id', $userId)->first(['id', 'active', 'email_verified_at']);
+        if (! $user || ! $user->active || ! $user->email_verified_at) {
+            return false;
+        }
+
+        $employee = DB::table('organization_employees')
+            ->where('user_id', $userId)
+            ->first(['id', 'branch_id', 'active', 'starts_on', 'ends_on']);
+        if (! $employee || ! $employee->active || $employee->starts_on > $date || ($employee->ends_on !== null && $employee->ends_on < $date)) {
+            return false;
+        }
+
+        return DB::table('branches')
+            ->where('id', $employee->branch_id)
+            ->where('company_id', 1)
+            ->where('active', true)
+            ->exists();
     }
 
     private function actor(int $id): User
