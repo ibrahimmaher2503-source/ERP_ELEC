@@ -65,7 +65,7 @@ final class InventorySerials
                 if ($movement->operation === 'transfer_receive' || $movement->reversal_id !== null) {
                     InventoryActions::fail('هوية الرقم التسلسلي الأصلي مطلوبة.');
                 }
-                $id = DB::table('inventory_serials')->insertGetId(['product_id' => $movement->product_id, 'normalized' => $normalized, 'entered' => $entered, 'warehouse_id' => $movement->warehouse_id, 'state' => 'available', 'source_movement_id' => $movement->id, 'last_movement_id' => $movement->id, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+                $id = DB::table('inventory_serials')->insertGetId(['product_id' => $movement->product_id, 'normalized' => $normalized, 'entered' => $entered, 'breaking_capacity' => $line['breaking_capacity'] ?? $movement->breaking_capacity ?? null, 'warehouse_id' => $movement->warehouse_id, 'state' => 'available', 'source_movement_id' => $movement->id, 'last_movement_id' => $movement->id, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
                 $this->event($actor, $id, $movement->id, 'received');
 
                 continue;

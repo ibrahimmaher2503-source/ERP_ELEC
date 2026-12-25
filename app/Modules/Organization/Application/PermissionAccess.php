@@ -64,7 +64,7 @@ class PermissionAccess
     }
 
     /** Owner decision (2026-11-15): an active, verified Administrator automatically covers every branch and warehouse. */
-    private function isAutoScopedAdministrator(int $id): bool
+    public function isAutoScopedAdministrator(int $id): bool
     {
         $actor = $this->actor($id);
 
@@ -83,12 +83,14 @@ class PermissionAccess
     }
 
     /** @return array<int,int> warehouse id => branch id, for the warehouses the user may work in. */
-    public function warehouseScopeMap(int $id): array
+    public function warehouseScopeMap(int $id, ?int $viewerId = null): array
     {
-        return $this->remember('warehouse-scope-map:'.$id, function () use ($id) {
+        $authActor = $viewerId ?? $id;
+
+        return $this->remember('warehouse-scope-map:'.$id.':'.$authActor, function () use ($id, $authActor) {
             if ($this->isAutoScopedAdministrator($id)) {
                 $map = [];
-                foreach (app(InventoryApi::class)->warehouseDirectory($id) as $warehouse) {
+                foreach (app(InventoryApi::class)->warehouseDirectory($authActor) as $warehouse) {
                     $map[(int) $warehouse['id']] = (int) $warehouse['branch_id'];
                 }
 

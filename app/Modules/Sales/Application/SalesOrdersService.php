@@ -3,6 +3,7 @@
 namespace App\Modules\Sales\Application;
 
 use App\Modules\Products\Application\Contracts\ConvertQuantityRequest;
+use App\Modules\Products\Application\Contracts\GetProductRequest;
 use App\Modules\Products\Application\Contracts\ProductsApi;
 use App\Modules\Sales\Application\Contracts\SalesOrdersApi;
 use App\Modules\Sales\Domain\SalesOrder;
@@ -50,5 +51,35 @@ final class SalesOrdersService implements SalesOrdersApi
         $progress = app(SalesOrderProgress::class)->read($actorId, $r);
 
         return ['id' => $r->id, 'draftKey' => $r->draft_key, 'number' => $r->number, 'version' => $r->version, 'branchId' => $r->branch_id, 'sourceType' => $r->source_type, 'lifecycle' => $r->status, 'reservation' => $progress['reservation'], 'delivery' => $progress['delivery'], 'invoicing' => $progress['invoicing'], 'fulfillment' => $progress['lines'], 'currency' => $r->currency, 'customer' => $r->customer_snapshot, 'calculation' => $r->calculation, 'lines' => $r->lines->map(fn ($l) => $l->only(['id', 'product_id', 'unit_id', 'product_snapshot', 'description', 'quantity', 'requested_price', 'discount_mode', 'discount_value']))->all()];
+    }
+
+    public function createDraftFromTemporaryOut(int $actor, array $input): int
+    {
+        $product = app(ProductsApi::class)->getProduct(new GetProductRequest($actor, (int) $input['product_id']))->product;
+        $unitId = (int) ($product['sales_unit_id'] ?? $product['base_unit_id']);
+        $order = app(SalesOrderActions::class)->save($actor, [
+            'creation_key' => $input['creation_key'],
+            'branch_id' => (int) $input['branch_id'],
+            'customer_id' => (int) $input['customer_id'],
+            'order_date' => now('Africa/Cairo')->toDateString(),
+            'customer_reference' => $input['reference'] ?? null,
+            'discount_mode' => 'percent',
+            'discount_value' => '0',
+            'tax_treatment' => 'vat_14',
+            'notes' => 'أمر بيع محوّل من خروج مؤقت بديل: '.($input['reference'] ?? ''),
+            'lines' => [[
+                'product_id' => (int) $input['product_id'],
+                'unit_id' => $unitId,
+                'quantity' => (string) $input['quantity'],
+                'requested_price' => null,
+                'discount_mode' => 'percent',
+                'discount_value' => '0',
+                'breaking_capacity' => $input['breaking_capacity'] ?? null,
+                'serial_reference' => $input['serial_number'] ?? null,
+                'description' => $product['name'],
+            ]],
+        ]);
+
+        return (int) $order->id;
     }
 }

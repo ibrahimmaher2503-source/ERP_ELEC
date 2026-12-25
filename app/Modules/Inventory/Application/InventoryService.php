@@ -305,7 +305,7 @@ final class InventoryService implements InventoryApi
 
     public function warehouseDirectory(int $actor): array
     {
-        app(OrganizationApi::class)->authorize(new AuthorizeRequest($actor, 'M01.security_admin'));
+        app(OrganizationApi::class)->authorizeWarehouseDirectory($actor);
 
         return DB::table('inventory_warehouses')->orderBy('name')->get(['id', 'branch_id', 'name', 'active'])->map(fn ($r) => (array) $r)->all();
     }

@@ -31,6 +31,9 @@ class SalesOrdersPage extends Component
     public string $source = '';
 
     #[Url(except: '')]
+    public string $breakingCapacity = '';
+
+    #[Url(except: '')]
     public string $from = '';
 
     #[Url(except: '')]
@@ -57,7 +60,7 @@ class SalesOrdersPage extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('search', 'status', 'branch', 'source', 'from', 'to');
+        $this->reset('search', 'status', 'branch', 'source', 'breakingCapacity', 'from', 'to');
         $this->resetPage();
     }
 
@@ -82,6 +85,7 @@ class SalesOrdersPage extends Component
             'status' => $this->status,
             'branch' => $this->branch,
             'source' => $this->source,
+            'breaking_capacity' => $this->breakingCapacity,
             'from' => $this->from,
             'to' => $this->to,
         ];

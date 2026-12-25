@@ -380,16 +380,16 @@ final class Qa161226FixesTest extends TestCase
 
         $this->actingAs($admin);
 
-        // Page 6: Assign short reason fails -> valid reason succeeds and clears error + resets reason
+        // Page 6: Assign short reason fails -> valid reason succeeds and clears error + resets assignReason
         $assignTest = Livewire::test(JobPage::class, ['job' => $jobId, 'tab' => 'details'])
             ->set('technicianId', (string) $admin->id)
-            ->set('reason', 'قصير')
+            ->set('assignReason', 'قصير')
             ->call('assign')
-            ->assertHasErrors(['reason'])
-            ->set('reason', 'اختبار إسناد الفني على أمر تجريبي فقط')
+            ->assertHasErrors(['assignReason'])
+            ->set('assignReason', 'اختبار إسناد الفني على أمر تجريبي فقط')
             ->call('assign')
             ->assertHasNoErrors()
-            ->assertSet('reason', '');
+            ->assertSet('assignReason', '');
         self::assertSame($admin->id, DB::table('workshop_jobs')->where('id', $jobId)->value('technician_id'));
 
         // Record diagnosis

@@ -40,7 +40,44 @@
                 <div class="mt-4 grid gap-4 rounded-xl border border-blue-100 bg-blue-50/35 p-3.5 sm:grid-cols-3">
                     <flux:input wire:model.live="quickSpecs.type" label="النوع / عدد الأقطاب" placeholder="مثال: ثلاثي 3P / هوائي / حراري" maxlength="200" />
                     <flux:input wire:model.live="quickSpecs.ampere" label="الأمبير / المقطع" placeholder="مثال: 100 A أو 16 mm²" maxlength="120" />
-                    <flux:input wire:model.live="quickSpecs.kilo" label="سعة القطع أو القدرة (kA / kW)" placeholder="مثال: 36 kA (للقواطع) أو 15 kW (للمحركات)" description="أدخل القيمة مع وحدتها، وللأصناف التي تحتاج القيمتين معًا أضف الثانية في الخصائص الإضافية أدناه." maxlength="120" />
+                    <flux:input wire:model.live="quickSpecs.kilo" label="القدرة (kW) أو ملاحظة فنية" placeholder="مثال: 15 kW (للمحركات)" description="سعة القطع (kA) للقواطع تُعرّف كقائمة خيارات مستقلة أدناه." maxlength="120" />
+                </div>
+
+                <div class="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
+                    <div>
+                        <h4 class="text-sm font-semibold text-indigo-950">سعة القطع المسموحة (kA) — قائمة اختيار إلزامية للقواطع</h4>
+                        <p class="mt-0.5 text-xs text-slate-600">تختلف سعة القطع (kA) عن الأمبير (A). أضف هنا جميع قيم سعة القطع التي يتوفر بها هذا الصنف ليختارها البائع وأمين المخزن من قائمة منسدلة إلزامية دون إنشاء أصناف مكررة.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach (['10 kA', '16 kA', '25 kA', '36 kA', '50 kA', '65 kA', '70 kA', '85 kA', '100 kA'] as $presetKa)
+                            @php($selectedKa = in_array($presetKa, $breakingCapacities, true))
+                            <button type="button" wire:key="preset-ka-{{ $loop->index }}" wire:click="togglePresetBreakingCapacity('{{ $presetKa }}')" @class([
+                                'rounded-full border px-2.5 py-1 text-xs font-medium transition',
+                                'border-indigo-600 bg-indigo-600 text-white' => $selectedKa,
+                                'border-slate-300 bg-white text-slate-700 hover:border-indigo-400 hover:text-indigo-700' => ! $selectedKa,
+                            ]) dir="ltr">{{ $presetKa }}</button>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-wrap items-end gap-2">
+                        <div class="w-48">
+                            <flux:input wire:model="newBreakingCapacity" wire:keydown.enter.prevent="addBreakingCapacity" label="إضافة قيمة kA مخصصة" placeholder="مثال: 42 أو 42 kA" dir="ltr" maxlength="40" />
+                        </div>
+                        <flux:button type="button" size="sm" variant="outline" icon="plus" wire:click="addBreakingCapacity">إضافة للقائمة</flux:button>
+                    </div>
+                    <flux:error name="form.breaking_capacities" />
+                    <flux:error name="breaking_capacities" />
+                    @if ($breakingCapacities !== [])
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            @foreach ($breakingCapacities as $kaIndex => $kaValue)
+                                <span wire:key="ka-chip-{{ $kaIndex }}" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-900">
+                                    <bdi>{{ $kaValue }}</bdi>
+                                    <button type="button" wire:click="removeBreakingCapacity({{ $kaIndex }})" class="text-slate-400 hover:text-red-600" aria-label="حذف {{ $kaValue }}">×</button>
+                                </span>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="text-xs text-slate-500">لا توجد قيم سعة قطع (kA) محددة لهذا الصنف (اختياري لغير القواطع).</p>
+                    @endif
                 </div>
             </x-erp.section-card>
 

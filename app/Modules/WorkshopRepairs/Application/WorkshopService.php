@@ -185,4 +185,14 @@ final class WorkshopService implements WorkshopApi
 
         return ['ids' => $rows->pluck('id')->all(), 'open' => $rows->whereNotIn('status', ['delivered', 'returned_unrepaired'])->count()];
     }
+
+    public function customerTemporaryOuts(int $actor, int $customerId): array
+    {
+        return app(TemporaryOutQuery::class)->forCustomer($actor, $customerId);
+    }
+
+    public function jobTemporaryOuts(int $actor, int $jobId): array
+    {
+        return app(TemporaryOutQuery::class)->forJob($actor, $jobId);
+    }
 }

@@ -117,6 +117,7 @@ final class OrderPage extends Component
             'spec_type' => '',
             'spec_ampere' => '',
             'spec_kilo' => '',
+            'breaking_capacity' => '',
             'serial_reference' => '',
             'accessories_note' => '',
         ];
@@ -166,6 +167,8 @@ final class OrderPage extends Component
                 $this->form['lines'][$i]['spec_type'] = $specs['spec_type'];
                 $this->form['lines'][$i]['spec_ampere'] = $specs['spec_ampere'];
                 $this->form['lines'][$i]['spec_kilo'] = $specs['spec_kilo'];
+                $allowedKa = array_values(array_filter((array) ($p['breaking_capacities'] ?? [])));
+                $this->form['lines'][$i]['breaking_capacity'] = count($allowedKa) === 1 ? $allowedKa[0] : '';
             } catch (\Throwable) {
             }
         }
@@ -229,6 +232,7 @@ final class OrderPage extends Component
             'spec_type' => $l->spec_type ?? '',
             'spec_ampere' => $l->spec_ampere ?? '',
             'spec_kilo' => $l->spec_kilo ?? '',
+            'breaking_capacity' => $l->breaking_capacity ?? '',
             'serial_reference' => $l->serial_reference ?? '',
             'accessories_note' => $l->accessories_note ?? '',
         ]))->all();

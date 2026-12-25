@@ -135,7 +135,7 @@ final class ApproveSalesOrder
                         $l->spec_model ? 'الطراز: '.$l->spec_model : null,
                         $l->spec_type ? 'النوع: '.$l->spec_type : null,
                         $l->spec_ampere ? 'الأمبير: '.$l->spec_ampere : null,
-                        $l->spec_kilo ? 'الكيلو: '.$l->spec_kilo : null,
+                        $l->breaking_capacity ? 'سعة القطع: '.$l->breaking_capacity : ($l->spec_kilo ? 'الكيلو: '.$l->spec_kilo : null),
                         $l->serial_reference ? 'السيريال: '.$l->serial_reference : null,
                         $l->accessories_note ? 'الملحقات: '.$l->accessories_note : null,
                     ]);

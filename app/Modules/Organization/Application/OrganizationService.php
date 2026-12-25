@@ -167,6 +167,23 @@ final class OrganizationService implements OrganizationApi
         throw new ContractException(ErrorCode::Forbidden, 'يتطلب البحث في المخزون صلاحية مستودع سارية.');
     }
 
+    public function authorizeWarehouseDirectory(int $actor): void
+    {
+        $user = $this->actor($actor);
+        $access = app(PermissionAccess::class);
+        if ($access->allows($user, 'M01.security_admin') || $access->isAutoScopedAdministrator($actor)) {
+            return;
+        }
+        throw new ContractException(ErrorCode::Forbidden, 'العملية أو النطاق غير مصرح بهما.');
+    }
+
+    public function isAdministrator(int $actorId): bool
+    {
+        $user = app(PermissionAccess::class)->actor($actorId);
+
+        return (bool) $user?->active && app(PermissionAccess::class)->isAutoScopedAdministrator($actorId);
+    }
+
     public function authorize(AuthorizeRequest $request): AuthorizeResult
     {
         $actor = $this->actor($request->actorId);

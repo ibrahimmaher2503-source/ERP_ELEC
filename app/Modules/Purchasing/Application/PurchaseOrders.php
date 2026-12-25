@@ -46,6 +46,7 @@ final class PurchaseOrders
                 'lines.*.spec_type' => 'nullable|string|max:200|not_regex:/\x00/',
                 'lines.*.spec_ampere' => 'nullable|string|max:120|not_regex:/\x00/',
                 'lines.*.spec_kilo' => 'nullable|string|max:120|not_regex:/\x00/',
+                'lines.*.breaking_capacity' => 'nullable|string|max:60|not_regex:/\x00/',
                 'lines.*.serial_reference' => 'nullable|string|max:4000|not_regex:/\x00/',
                 'lines.*.accessories_note' => 'nullable|string|max:4000|not_regex:/\x00/',
             ])->validate();
@@ -96,6 +97,7 @@ final class PurchaseOrders
                     $helper->fail('البيانات تختلف عن الترسية المعتمدة؛ يلزم قرار تعديل تجاري مستقل.');
                 }
                 $defaults = app(ProductsApi::class)->extractGuidedSpec($p);
+                $breakingCapacity = app(ProductsApi::class)->validateBreakingCapacity($p, $l['breaking_capacity'] ?? null, 'lines');
                 $lines[] = [
                     'product_id' => $p['id'],
                     'unit_id' => $p['base_unit_id'],
@@ -106,10 +108,11 @@ final class PurchaseOrders
                     'unit_price' => bcadd($l['unit_price'], '0', 8),
                     'discount_amount' => bcadd($l['discount_amount'], '0', 8),
                     'net_amount' => $amount,
+                    'breaking_capacity' => $breakingCapacity,
                     'spec_model' => trim((string) ($l['spec_model'] ?? '')) ?: ($defaults['spec_model'] ?: null),
                     'spec_type' => trim((string) ($l['spec_type'] ?? '')) ?: ($defaults['spec_type'] ?: null),
                     'spec_ampere' => trim((string) ($l['spec_ampere'] ?? '')) ?: ($defaults['spec_ampere'] ?: null),
-                    'spec_kilo' => trim((string) ($l['spec_kilo'] ?? '')) ?: ($defaults['spec_kilo'] ?: null),
+                    'spec_kilo' => $breakingCapacity ?: (trim((string) ($l['spec_kilo'] ?? '')) ?: ($defaults['spec_kilo'] ?: null)),
                     'serial_reference' => trim((string) ($l['serial_reference'] ?? '')) ?: null,
                     'accessories_note' => trim((string) ($l['accessories_note'] ?? '')) ?: null,
                 ];

@@ -27,7 +27,7 @@ final class IssueOfficialDocument implements OfficialDocuments
 
     public function nextOperationalReference(string $type, string $date): string
     {
-        $prefix = ['workshop_intake' => 'WI', 'workshop_job' => 'WJ', 'service_contract' => 'SC', 'tender' => 'TN'][$type] ?? null;
+        $prefix = ['workshop_intake' => 'WI', 'workshop_job' => 'WJ', 'service_contract' => 'SC', 'tender' => 'TN', 'temporary_out' => 'TO'][$type] ?? null;
         abort_unless(DB::transactionLevel() > 0 && $prefix, 500);
         Validator::make(compact('date'), ['date' => 'required|date_format:Y-m-d'])->validate();
         $year = (int) substr($date, 0, 4);

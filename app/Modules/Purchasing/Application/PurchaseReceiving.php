@@ -80,7 +80,7 @@ final class PurchaseReceiving
                 } else {
                     abort_unless($serials === [], 422, 'الأرقام التسلسلية تخص صنفًا مسلسلًا فقط.');
                 }
-                $lines[] = ['order_line_id' => $source->id, 'quantity' => bcadd($l['quantity'], '0', 8), 'serials' => json_encode($serials, JSON_THROW_ON_ERROR)];
+                $lines[] = ['order_line_id' => $source->id, 'quantity' => bcadd($l['quantity'], '0', 8), 'breaking_capacity' => $source->breaking_capacity ?? null, 'serials' => json_encode($serials, JSON_THROW_ON_ERROR)];
             }
             $header = ['receipt_date' => $v['receipt_date'], 'delivery_reference' => $v['delivery_reference'], 'notes' => ($v['notes'] ?? null) ?: null];
             if ($old) {

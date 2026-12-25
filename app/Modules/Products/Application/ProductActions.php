@@ -2,6 +2,8 @@
 
 namespace App\Modules\Products\Application;
 
+use App\Modules\Organization\Application\Contracts\OrganizationApi;
+use App\Modules\Products\Application\Contracts\ProductsApi;
 use App\Modules\Products\Domain\Brand;
 use App\Modules\Products\Domain\Category;
 use App\Modules\Products\Domain\Product;
@@ -73,6 +75,8 @@ class ProductActions
                 'kind' => ['required', Rule::in(['serialized_equipment', 'bulk', 'service'])], 'tracking' => ['required', Rule::in(['serial', 'quantity', 'none'])],
                 'category_id' => ['nullable', 'integer', Rule::exists('product_categories', 'id')], 'brand_id' => ['nullable', 'integer', Rule::exists('brands', 'id')],
                 'model' => ['nullable', 'string', 'max:200', 'not_regex:/\x00/u'], 'base_unit_id' => ['required', 'integer', Rule::exists('units_of_measure', 'id')],
+                'breaking_capacities' => ['sometimes', 'nullable', 'array', 'max:30'],
+                'breaking_capacities.*' => ['string', 'max:40', 'not_regex:/\x00/u'],
                 'barcode' => ['nullable', 'string', 'max:100', 'regex:/^[\x21-\x7E]+$/', Rule::unique('products', 'barcode')->ignore($id)], 'active' => ['required', 'boolean'],
                 'internal_notes' => ['sometimes', 'nullable', 'string', 'max:10000', 'not_regex:/\x00/u'],
                 'purchase_unit_id' => ['nullable', 'integer', Rule::exists('units_of_measure', 'id')],
@@ -128,6 +132,13 @@ class ProductActions
                 }
             }
             $before = $id === null ? null : $product->toArray();
+            if (array_key_exists('breaking_capacities', $data)) {
+                $data['breaking_capacities'] = app(ProductsApi::class)
+                    ->normalizeBreakingCapacities((array) ($data['breaking_capacities'] ?? []));
+                if ($data['breaking_capacities'] === []) {
+                    $data['breaking_capacities'] = null;
+                }
+            }
             $product->fill($data);
             $product->attributes = array_map(fn ($row) => ['name' => $row['name'], 'value' => $row['value'], 'unit_id' => empty($row['unit_id']) ? null : (int) $row['unit_id']], $attributes);
             if ($validateOnly) {
@@ -178,37 +189,80 @@ class ProductActions
             DB::transaction(function () use ($actorId, $id, $version, &$mediaPaths) {
                 DB::select('SELECT pg_advisory_xact_lock(20401)');
                 app(ProductAccess::class)->authorize($actorId, 'M02.product_status');
-                $product = Product::lockForUpdate()->findOrFail($id);
+                abort_unless(app(OrganizationApi::class)->isAdministrator($actorId), 403, 'حذف الأصناف متاح لمدير النظام فقط.');
+                $product = Product::with('category')->lockForUpdate()->findOrFail($id);
                 if ($product->version !== $version) {
                     throw ValidationException::withMessages(['status' => 'تغير الصنف. حدّث الصفحة قبل الحذف.']);
                 }
 
-                $unconstrainedRefs = [
-                    'quotation_lines' => 'عروض الأسعار',
-                    'sales_order_lines' => 'أوامر البيع',
-                    'sales_return_lines' => 'مرتجعات المبيعات',
-                    'purchase_return_lines' => 'مرتجعات المشتريات',
-                ];
-                foreach ($unconstrainedRefs as $table => $label) {
-                    if (DB::getSchemaBuilder()->hasTable($table) && DB::table($table)->where('product_id', $id)->exists()) {
-                        throw ValidationException::withMessages([
-                            'status' => "لا يمكن حذف الصنف «{$product->name}» لأنه مرتبط بسجلات في {$label}. يمكنك تعطيله بدلاً من الحذف للحفاظ على السجل التاريخي.",
-                        ]);
+                $reasons = [];
+                $schema = DB::getSchemaBuilder();
+
+                $hasProductRef = static fn (string $tbl): bool => $schema->hasTable($tbl) && $schema->hasColumn($tbl, 'product_id') && DB::table($tbl)->where('product_id', $id)->exists();
+
+                if ($hasProductRef('inventory_balances')) {
+                    $reasons[] = 'رصيد مخزون';
+                }
+                foreach (['inventory_movements', 'inventory_document_lines', 'inventory_reservations', 'inventory_isolations'] as $tbl) {
+                    if ($hasProductRef($tbl)) {
+                        $reasons[] = 'حركات أو مستندات مخزون';
+                        break;
+                    }
+                }
+                if ($hasProductRef('inventory_serials')) {
+                    $reasons[] = 'أرقام تسلسلية مسجلة';
+                }
+                foreach (['rp_customer_invoice_lines', 'rp_supplier_invoice_lines'] as $tbl) {
+                    if ($hasProductRef($tbl)) {
+                        $reasons[] = 'فواتير بيع أو شراء';
+                        break;
+                    }
+                }
+                foreach (['sales_quotation_lines', 'sales_order_lines', 'sales_delivery_lines', 'sales_return_lines'] as $tbl) {
+                    if ($hasProductRef($tbl)) {
+                        $reasons[] = 'عروض أسعار أو أوامر بيع';
+                        break;
+                    }
+                }
+                foreach (['purchase_requisition_lines', 'purchasing_rfq_product_lines', 'purchasing_order_lines', 'purchasing_receipt_lines', 'purchase_return_lines'] as $tbl) {
+                    if ($hasProductRef($tbl)) {
+                        $reasons[] = 'مستندات المشتريات';
+                        break;
+                    }
+                }
+                foreach (['workshop_intakes', 'workshop_parts', 'workshop_part_requirements', 'workshop_temporary_outs', 'maintenance_parts'] as $tbl) {
+                    if ($hasProductRef($tbl)) {
+                        $reasons[] = 'سجلات الورش أو الصيانة أو الخروج المؤقت';
+                        break;
                     }
                 }
 
-                $before = $product->toArray();
+                if ($reasons !== []) {
+                    throw ValidationException::withMessages([
+                        'status' => "لا يمكن حذف الصنف «{$product->name}» ({$product->sku}) لوجود: ".implode('، ', array_unique($reasons)).'. يمكنك تعطيله (أرشفته) بدلاً من الحذف للحفاظ على السجل التاريخي.',
+                    ]);
+                }
+
+                $before = $product->toArray() + ['category_name' => $product->category?->name];
                 $mediaPaths = DB::table('product_media')->where('product_id', $id)->pluck('path')->all();
 
                 DB::table('product_unit_conversions')->where('product_id', $id)->delete();
                 DB::table('product_media')->where('product_id', $id)->delete();
-                if (DB::getSchemaBuilder()->hasTable('product_sale_prices')) {
+                if ($schema->hasTable('product_sale_prices')) {
                     DB::table('product_sale_prices')->where('product_id', $id)->delete();
                 }
 
+                $sku = $product->sku;
+                $name = $product->name;
+                $categoryName = $product->category?->name;
                 $product->delete();
 
-                event(new ProductChanged($actorId, 'product', $id, 'deleted', $before, ['deleted' => true]));
+                event(new ProductChanged($actorId, 'product', $id, 'deleted', $before, [
+                    'deleted' => true,
+                    'sku' => $sku,
+                    'name' => $name,
+                    'category' => $categoryName,
+                ]));
             });
         } catch (QueryException $exception) {
             if ((string) $exception->getCode() === '23503') {

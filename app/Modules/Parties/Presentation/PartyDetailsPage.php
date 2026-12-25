@@ -2,6 +2,7 @@
 
 namespace App\Modules\Parties\Presentation;
 
+use App\Modules\WorkshopRepairs\Application\Contracts\WorkshopApi;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -117,6 +118,10 @@ abstract class PartyDetailsPage extends Component
             $r->load('category');
         }
 
-        return view('parties.details', ['ui' => $ui, 'record' => $r, 'canUpdate' => $can('update'), 'canStatus' => $can('status'), 'canContacts' => $can('contact_manage'), 'canAddresses' => $can('address_manage'), 'canDocumentView' => $can('document_view'), 'canDocuments' => $can('document_manage'), 'canNotes' => $can('notes_view'), 'canAddNote' => $can('notes_view') && $can('notes_update'), 'documents' => $can('document_view') ? $r->documents()->latest()->get() : collect(), 'notes' => $can('notes_view') ? $r->notes()->latest()->limit(30)->get() : collect(), 'history' => $can('history_view') ? $ui->history($r->id) : collect()])->layout('layouts::app', ['title' => 'تفاصيل '.$ui->singular]);
+        $temporaryOuts = (! $ui->supplier && $this->tab === 'custody')
+            ? app(WorkshopApi::class)->customerTemporaryOuts(auth()->id(), $this->recordId)
+            : [];
+
+        return view('parties.details', ['ui' => $ui, 'record' => $r, 'temporaryOuts' => $temporaryOuts, 'canUpdate' => $can('update'), 'canStatus' => $can('status'), 'canContacts' => $can('contact_manage'), 'canAddresses' => $can('address_manage'), 'canDocumentView' => $can('document_view'), 'canDocuments' => $can('document_manage'), 'canNotes' => $can('notes_view'), 'canAddNote' => $can('notes_view') && $can('notes_update'), 'documents' => $can('document_view') ? $r->documents()->latest()->get() : collect(), 'notes' => $can('notes_view') ? $r->notes()->latest()->limit(30)->get() : collect(), 'history' => $can('history_view') ? $ui->history($r->id) : collect()])->layout('layouts::app', ['title' => 'تفاصيل '.$ui->singular]);
     }
 }

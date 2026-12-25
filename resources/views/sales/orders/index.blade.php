@@ -51,11 +51,12 @@
     </section>
 
     <x-ui.panel class="erp-filters !p-4">
-        <x-ui.filters id="sales-order-filters" target="search,status,branch,source,from,to,perPage,clearFilters" :reset="['search' => '', 'status' => '', 'branch' => '', 'source' => '', 'from' => '', 'to' => '']" clear="clearFilters">
+        <x-ui.filters id="sales-order-filters" target="search,status,branch,source,breakingCapacity,from,to,perPage,clearFilters" :reset="['search' => '', 'status' => '', 'branch' => '', 'source' => '', 'breakingCapacity' => '', 'from' => '', 'to' => '']" clear="clearFilters">
             <x-slot:search>
-                <flux:input wire:model.live.debounce.350ms="search" label="البحث" type="search" icon="magnifying-glass" placeholder="رقم الأمر أو العميل أو المشروع…" />
+                <flux:input wire:model.live.debounce.350ms="search" label="البحث" type="search" icon="magnifying-glass" placeholder="رقم الأمر أو العميل أو المشروع أو سعة القطع (kA)…" />
             </x-slot:search>
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
+                <flux:input wire:model.live.debounce.350ms="breakingCapacity" label="سعة القطع (kA)" placeholder="مثال: 36 kA" dir="ltr" />
                 <flux:select wire:model.live="status" label="الحالة">
                     <option value="">كل الحالات</option>
                     <option value="draft">مسودة</option>

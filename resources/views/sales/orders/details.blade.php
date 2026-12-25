@@ -225,7 +225,7 @@
                                                 $line->spec_model ? 'الطراز: '.$line->spec_model : null,
                                                 $line->spec_type ? 'النوع: '.$line->spec_type : null,
                                                 $line->spec_ampere ? 'الأمبير: '.$line->spec_ampere : null,
-                                                $line->spec_kilo ? 'الكيلو: '.$line->spec_kilo : null,
+                                                $line->breaking_capacity ? 'سعة القطع: '.$line->breaking_capacity : ($line->spec_kilo ? 'الكيلو: '.$line->spec_kilo : null),
                                             ]);
                                         @endphp
                                         @if($specChips !== [])

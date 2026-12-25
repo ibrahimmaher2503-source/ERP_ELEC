@@ -38,6 +38,10 @@ interface OrganizationApi
 
     public function authorizeInventoryLookup(int $actor): void;
 
+    public function authorizeWarehouseDirectory(int $actor): void;
+
+    public function isAdministrator(int $actorId): bool;
+
     public function authorize(AuthorizeRequest $request): AuthorizeResult;
 
     public function getBranch(GetBranchRequest $request): GetBranchResult;

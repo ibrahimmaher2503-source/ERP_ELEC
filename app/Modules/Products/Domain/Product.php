@@ -55,6 +55,6 @@ class Product extends Model
 
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'attributes' => 'array', 'version' => 'integer'];
+        return ['active' => 'boolean', 'attributes' => 'array', 'breaking_capacities' => 'array', 'version' => 'integer'];
     }
 }

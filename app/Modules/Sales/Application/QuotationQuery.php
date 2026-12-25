@@ -23,7 +23,7 @@ final class QuotationQuery
         $branches = app(OrganizationApi::class)->projectScopedBranches($actor);
         $q->whereNotIn('id', DB::table('sales_tender_sources')->whereNotIn('branch_id', $branches)->select('quotation_id'));
         if ($f['search'] ?? '') {
-            $q->where(fn ($q) => $q->where('number', 'ilike', '%'.$f['search'].'%')->orWhere('draft_key', 'ilike', '%'.$f['search'].'%')->orWhere('customer_snapshot->name', 'ilike', '%'.$f['search'].'%')->orWhere('project_name', 'ilike', '%'.$f['search'].'%')->orWhere('rfq_reference', 'ilike', '%'.$f['search'].'%'));
+            $q->where(fn ($q) => $q->where('number', 'ilike', '%'.$f['search'].'%')->orWhere('draft_key', 'ilike', '%'.$f['search'].'%')->orWhere('customer_snapshot->name', 'ilike', '%'.$f['search'].'%')->orWhere('project_name', 'ilike', '%'.$f['search'].'%')->orWhere('rfq_reference', 'ilike', '%'.$f['search'].'%')->orWhereHas('lines', fn ($l) => $l->where('breaking_capacity', 'ilike', '%'.$f['search'].'%')));
         }
         foreach (['customer' => 'customer_id', 'status' => 'status', 'representative' => 'created_by'] as $key => $column) {
             if ($f[$key] ?? '') {

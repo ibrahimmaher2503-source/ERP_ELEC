@@ -14,6 +14,7 @@ use App\Modules\Products\Application\Contracts\ProductsApi;
 use App\Modules\ReceivablesPayables\Application\Contracts\ReceivablesPayablesApi;
 use App\Modules\Treasury\Application\Contracts\TreasuryApi;
 use App\Modules\WorkshopRepairs\Application\RepairOffers;
+use App\Modules\WorkshopRepairs\Application\TemporaryOutQuery;
 use App\Modules\WorkshopRepairs\Application\WorkshopAccess;
 use App\Modules\WorkshopRepairs\Application\WorkshopActions;
 use App\Modules\WorkshopRepairs\Application\WorkshopCustody;
@@ -24,6 +25,7 @@ use App\Modules\WorkshopRepairs\Application\WorkshopParts;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -60,7 +62,19 @@ final class JobPage extends Component
     #[Url]
     public string $tab = 'details';
 
-    public string $reason = '';
+    public string $assignReason = '';
+
+    public string $transferReason = '';
+
+    public string $stateReason = '';
+
+    public string $unrepairableReason = '';
+
+    public string $returnPartReason = '';
+
+    public string $alternativeReason = '';
+
+    public string $expenseReason = '';
 
     public string $workshopId = '';
 
@@ -146,7 +160,7 @@ final class JobPage extends Component
 
     public string $rateId = '';
 
-    public array $diagnosis = ['fault_classification' => '', 'diagnosis' => '', 'planned_work' => '', 'estimated_minutes' => '', 'estimated_completion' => '', 'required_tests' => [['name' => '', 'required' => true]]];
+    public array $diagnosis = ['fault_classification' => '', 'diagnosis' => '', 'planned_work' => '', 'estimated_days' => '', 'estimated_completion' => '', 'required_tests' => [['name' => '', 'required' => true]]];
 
     public array $estimate = ['product_id' => '', 'date' => '', 'valid_until' => '', 'warranty_days' => '0', 'warranty_conditions' => '', 'parts_amount' => '', 'labor_amount' => '', 'other_amount' => '', 'parts_selling' => '', 'labor_selling' => '', 'other_selling' => '', 'discount_amount' => '0.00', 'billable_amount' => '', 'pricing_reference' => '', 'tax_treatment' => 'vat_14', 'tax_exempt_reason' => ''];
 
@@ -184,7 +198,14 @@ final class JobPage extends Component
         $this->estimateId = (string) (DB::table('workshop_estimates')->where('job_id', $job)->orderByDesc('revision')->value('id') ?? '');
         $this->nonbillableKind = $w->billing_mode === 'warranty' ? 'warranty' : ($w->customer_id ? 'goodwill' : 'internal');
         foreach (array_keys($this->diagnosis) as $key) {
-            $this->diagnosis[$key] = $key === 'required_tests' ? (json_decode($w->required_tests, true) ?: [['name' => '', 'required' => true]]) : ($w->$key ?? '');
+            if ($key === 'required_tests') {
+                $this->diagnosis[$key] = json_decode($w->required_tests, true) ?: [['name' => '', 'required' => true]];
+            } elseif ($key === 'estimated_days') {
+                $rawDays = $w->estimated_days ?? ($w->estimated_minutes !== null && (int) $w->estimated_minutes > 0 ? round(((int) $w->estimated_minutes) / 1440, 2) : null);
+                $this->diagnosis[$key] = $rawDays !== null ? (rtrim(rtrim(number_format((float) $rawDays, 2, '.', ''), '0'), '.') ?: '') : '';
+            } else {
+                $this->diagnosis[$key] = $w->$key ?? '';
+            }
         }
         if ($w->estimated_completion) {
             $this->diagnosis['estimated_completion'] = CarbonImmutable::parse($w->estimated_completion)->setTimezone('Africa/Cairo')->format('Y-m-d\TH:i');
@@ -227,16 +248,27 @@ final class JobPage extends Component
     public function assign(): void
     {
         $this->resetFeedback();
-        app(WorkshopActions::class)->assign(auth()->id(), $this->jobId, $this->version, (int) $this->workshopId, (int) $this->technicianId, $this->reason);
-        $this->reason = '';
+        try {
+            app(WorkshopActions::class)->assign(auth()->id(), $this->jobId, $this->version, (int) $this->workshopId, (int) $this->technicianId, trim($this->assignReason));
+        } catch (ValidationException $e) {
+            throw $this->remapValidationKey($e, 'reason', 'assignReason');
+        }
+        $this->assignReason = '';
         $this->refreshVersion('تم إسناد الفني وحفظ العملية بنجاح.');
+    }
+
+    public function updatedDiagnosisEstimatedDays($value): void
+    {
+        if (is_numeric($value) && (float) $value > 0 && empty($this->diagnosis['estimated_completion'])) {
+            $this->diagnosis['estimated_completion'] = now('Africa/Cairo')->addMinutes((int) round((float) $value * 1440))->format('Y-m-d\TH:i');
+        }
     }
 
     public function diagnose(): void
     {
         $this->resetFeedback();
         $d = $this->diagnosis;
-        $d['estimated_minutes'] = $d['estimated_minutes'] ?: null;
+        $d['estimated_days'] = ($d['estimated_days'] ?? '') !== '' ? $d['estimated_days'] : null;
         $d['estimated_completion'] = $d['estimated_completion'] ? $this->local($d['estimated_completion']) : null;
         app(WorkshopActions::class)->diagnose(auth()->id(), $this->jobId, $this->version, $d);
         $this->refreshVersion();
@@ -326,10 +358,25 @@ final class JobPage extends Component
         $this->updatedRequirementId();
     }
 
+    private function remapValidationKey(ValidationException $e, string $from, string $to): ValidationException
+    {
+        $errors = [];
+        foreach ($e->errors() as $key => $messages) {
+            $errors[$key === $from ? $to : $key] = $messages;
+        }
+
+        return ValidationException::withMessages($errors);
+    }
+
     public function dispatchTransfer(): void
     {
         $this->resetFeedback();
-        $this->transferId = (string) app(WorkshopCustody::class)->dispatch(auth()->id(), $this->jobId, $this->version, (int) $this->destinationWorkshopId, $this->transferKey, $this->transferCondition, $this->reason);
+        try {
+            $this->transferId = (string) app(WorkshopCustody::class)->dispatch(auth()->id(), $this->jobId, $this->version, (int) $this->destinationWorkshopId, $this->transferKey, $this->transferCondition, trim($this->transferReason));
+        } catch (ValidationException $e) {
+            throw $this->remapValidationKey($e, 'reason', 'transferReason');
+        }
+        $this->transferReason = '';
         $this->transferKey = (string) Str::uuid();
         $this->refreshVersion();
     }
@@ -345,7 +392,12 @@ final class JobPage extends Component
     public function state(string $action): void
     {
         $this->resetFeedback();
-        app(WorkshopExecution::class)->state(auth()->id(), $this->jobId, $this->version, $action, $this->reason);
+        try {
+            app(WorkshopExecution::class)->state(auth()->id(), $this->jobId, $this->version, $action, trim($this->stateReason));
+        } catch (ValidationException $e) {
+            throw $this->remapValidationKey($e, 'reason', 'stateReason');
+        }
+        $this->stateReason = '';
         $this->refreshVersion();
     }
 
@@ -377,7 +429,12 @@ final class JobPage extends Component
     public function unrepairable(): void
     {
         $this->resetFeedback();
-        app(WorkshopExecution::class)->unrepairable(auth()->id(), $this->jobId, $this->version, $this->reason);
+        try {
+            app(WorkshopExecution::class)->unrepairable(auth()->id(), $this->jobId, $this->version, trim($this->unrepairableReason));
+        } catch (ValidationException $e) {
+            throw $this->remapValidationKey($e, 'reason', 'unrepairableReason');
+        }
+        $this->unrepairableReason = '';
         $this->refreshVersion();
     }
 
@@ -400,7 +457,12 @@ final class JobPage extends Component
     public function approveAlternative(): void
     {
         $this->resetFeedback();
-        $this->requirementId = (string) app(WorkshopParts::class)->alternative(auth()->id(), $this->jobId, $this->version, (int) $this->requirementId, (int) $this->alternativeProduct, $this->reason);
+        try {
+            $this->requirementId = (string) app(WorkshopParts::class)->alternative(auth()->id(), $this->jobId, $this->version, (int) $this->requirementId, (int) $this->alternativeProduct, trim($this->alternativeReason));
+        } catch (ValidationException $e) {
+            throw $this->remapValidationKey($e, 'reason', 'alternativeReason');
+        }
+        $this->alternativeReason = '';
         $this->refreshVersion();
     }
 
@@ -431,7 +493,12 @@ final class JobPage extends Component
     public function returnPart(): void
     {
         $this->resetFeedback();
-        app(WorkshopParts::class)->returnUnused(auth()->id(), $this->jobId, (int) $this->issueId, $this->quantity, $this->returnKey, $this->reason, preg_split('/\R/u', $this->partSerials, -1, PREG_SPLIT_NO_EMPTY));
+        try {
+            app(WorkshopParts::class)->returnUnused(auth()->id(), $this->jobId, (int) $this->issueId, $this->quantity, $this->returnKey, trim($this->returnPartReason), preg_split('/\R/u', $this->partSerials, -1, PREG_SPLIT_NO_EMPTY));
+        } catch (ValidationException $e) {
+            throw $this->remapValidationKey($e, 'reason', 'returnPartReason');
+        }
+        $this->returnPartReason = '';
         $this->returnKey = (string) Str::uuid();
         $this->refreshVersion();
     }
@@ -546,7 +613,12 @@ final class JobPage extends Component
     public function linkExpense(): void
     {
         $this->resetFeedback();
-        app(WorkshopFinance::class)->linkExpense(auth()->id(), $this->jobId, (int) $this->expenseJournal, $this->reason);
+        try {
+            app(WorkshopFinance::class)->linkExpense(auth()->id(), $this->jobId, (int) $this->expenseJournal, trim($this->expenseReason));
+        } catch (ValidationException $e) {
+            throw $this->remapValidationKey($e, 'reason', 'expenseReason');
+        }
+        $this->expenseReason = '';
         $this->refreshVersion();
     }
 
@@ -712,6 +784,6 @@ final class JobPage extends Component
             }
         }
 
-        return view('workshops.job', compact('w', 'access', 'requirements', 'estimates', 'canCosts', 'canBillingHandoff', 'catalogAvailable', 'stockControls', 'users', 'technicians', 'partLabels', 'collectionAccounts', 'canValidateInvoice', 'canPostInvoice', 'offerNet', 'offerTaxPreview', 'offerTotalPreview', 'canSelfApprove', 'cancellation', 'financialLedger', 'canApplyAdvance', 'canRefundAdvance', 'refundAccounts', 'customerAdvanceMapped', 'financialActivation', 'canViewAccountingSetup') + ['quotes' => DB::table('workshop_quotes')->where('job_id', $w->id)->get(), 'quoteApprovals' => DB::table('workshop_quote_approvals')->whereIn('estimate_id', $estimates->pluck('id'))->get(), 'deliveries' => DB::table('workshop_deliveries')->where('job_id', $w->id)->get(), 'availability' => $this->tab === 'parts' && ! empty($this->part['product_id']) && ! empty($this->part['warehouse_id']) ? app(InventoryApi::class)->getAvailability($actor, (int) $this->part['warehouse_id'], (int) $this->part['product_id']) : null, 'intake' => DB::table('workshop_intakes')->find($w->intake_id), 'workshops' => $access->query($actor, 'workshops')->where('branch_id', $w->branch_id)->where('active', true)->get(), 'products' => $products, 'warehouses' => $this->tab === 'parts' ? app(InventoryApi::class)->reservationWarehouses($actor, $w->branch_id) : [], 'records' => DB::table('workshop_work_records')->where('job_id', $w->id)->get(), 'laborEntries' => $canCosts ? DB::table('workshop_labor_entries')->where('job_id', $w->id)->get() : collect(), 'customerParts' => DB::table('workshop_customer_parts')->where('job_id', $w->id)->get(), 'rates' => $canCosts ? DB::table('workshop_rates')->where('branch_id', $w->branch_id)->get() : collect(), 'tests' => DB::table('workshop_tests')->where('job_id', $w->id)->get(), 'reservations' => DB::table('workshop_part_reservations')->whereIn('requirement_id', $ids)->get(), 'issues' => DB::table('workshop_part_issues')->whereIn('requirement_id', $ids)->get($canCosts ? ['*'] : ['id', 'requirement_id', 'reservation_id', 'quantity', 'movement_id', 'serials']), 'costs' => $this->tab === 'costs' ? app(WorkshopFinance::class)->costs($actor, $w->id) : null, 'profitability' => $this->tab === 'costs' ? app(WorkshopFinance::class)->profitability($actor, $w->id) : null, 'invoice' => $invoice, 'history' => DB::table('workshop_activities')->where('job_id', $w->id)->orderBy('id')->get(), 'verifications' => DB::table('workshop_verifications')->where('job_id', $w->id)->get()]);
+        return view('workshops.job', compact('w', 'access', 'requirements', 'estimates', 'canCosts', 'canBillingHandoff', 'catalogAvailable', 'stockControls', 'users', 'technicians', 'partLabels', 'collectionAccounts', 'canValidateInvoice', 'canPostInvoice', 'offerNet', 'offerTaxPreview', 'offerTotalPreview', 'canSelfApprove', 'cancellation', 'financialLedger', 'canApplyAdvance', 'canRefundAdvance', 'refundAccounts', 'customerAdvanceMapped', 'financialActivation', 'canViewAccountingSetup') + ['jobTemporaryOuts' => app(TemporaryOutQuery::class)->forJob($actor, $w->id), 'quotes' => DB::table('workshop_quotes')->where('job_id', $w->id)->get(), 'quoteApprovals' => DB::table('workshop_quote_approvals')->whereIn('estimate_id', $estimates->pluck('id'))->get(), 'deliveries' => DB::table('workshop_deliveries')->where('job_id', $w->id)->get(), 'availability' => $this->tab === 'parts' && ! empty($this->part['product_id']) && ! empty($this->part['warehouse_id']) ? app(InventoryApi::class)->getAvailability($actor, (int) $this->part['warehouse_id'], (int) $this->part['product_id']) : null, 'intake' => DB::table('workshop_intakes')->find($w->intake_id), 'workshops' => $access->query($actor, 'workshops')->where('branch_id', $w->branch_id)->where('active', true)->get(), 'products' => $products, 'warehouses' => $this->tab === 'parts' ? app(InventoryApi::class)->reservationWarehouses($actor, $w->branch_id) : [], 'records' => DB::table('workshop_work_records')->where('job_id', $w->id)->get(), 'laborEntries' => $canCosts ? DB::table('workshop_labor_entries')->where('job_id', $w->id)->get() : collect(), 'customerParts' => DB::table('workshop_customer_parts')->where('job_id', $w->id)->get(), 'rates' => $canCosts ? DB::table('workshop_rates')->where('branch_id', $w->branch_id)->get() : collect(), 'tests' => DB::table('workshop_tests')->where('job_id', $w->id)->get(), 'reservations' => DB::table('workshop_part_reservations')->whereIn('requirement_id', $ids)->get(), 'issues' => DB::table('workshop_part_issues')->whereIn('requirement_id', $ids)->get($canCosts ? ['*'] : ['id', 'requirement_id', 'reservation_id', 'quantity', 'movement_id', 'serials']), 'costs' => $this->tab === 'costs' ? app(WorkshopFinance::class)->costs($actor, $w->id) : null, 'profitability' => $this->tab === 'costs' ? app(WorkshopFinance::class)->profitability($actor, $w->id) : null, 'invoice' => $invoice, 'history' => DB::table('workshop_activities')->where('job_id', $w->id)->orderBy('id')->get(), 'verifications' => DB::table('workshop_verifications')->where('job_id', $w->id)->get()]);
     }
 }

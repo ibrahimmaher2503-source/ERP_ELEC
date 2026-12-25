@@ -64,7 +64,7 @@ class QuotationFormPage extends Component
             $this->form['tax_exempt_reason'] ??= '';
             $this->form['quotation_date'] = $r->quotation_date->toDateString();
             $this->form['valid_until'] = $r->valid_until?->toDateString() ?? '';
-            $this->lines = $r->lines->map(fn ($l) => $l->only(['product_id', 'unit_id', 'description', 'quantity', 'suggested_price', 'requested_price', 'discount_mode', 'discount_value', 'override_reason']) + ['sku' => $l->product_snapshot['sku']])->all();
+            $this->lines = $r->lines->map(fn ($l) => $l->only(['product_id', 'unit_id', 'description', 'quantity', 'suggested_price', 'requested_price', 'discount_mode', 'discount_value', 'override_reason', 'breaking_capacity']) + ['sku' => $l->product_snapshot['sku']])->all();
         } else {
             $this->form = ['customer_id' => '', 'quotation_date' => now('Africa/Cairo')->toDateString(), 'valid_until' => '', 'project_name' => '', 'rfq_reference' => '', 'discount_mode' => 'percent', 'discount_value' => '0', 'tax_treatment' => 'vat_14', 'tax_exempt_reason' => '', 'payment_term_id' => '', 'delivery_term_id' => '', 'payment_terms' => '', 'delivery_terms' => '', 'notes' => '', 'exception_reason' => ''];
             $policy = QuotationPolicy::find(1);
@@ -98,7 +98,7 @@ class QuotationFormPage extends Component
 
     private function emptyLine(): array
     {
-        return ['product_id' => '', 'unit_id' => '', 'quantity' => '1', 'description' => '', 'sku' => '', 'suggested_price' => null, 'requested_price' => '', 'discount_mode' => 'percent', 'discount_value' => '0', 'override_reason' => ''];
+        return ['product_id' => '', 'unit_id' => '', 'quantity' => '1', 'description' => '', 'sku' => '', 'breaking_capacity' => '', 'suggested_price' => null, 'requested_price' => '', 'discount_mode' => 'percent', 'discount_value' => '0', 'override_reason' => ''];
     }
 
     public function removeLine(int $index): void
@@ -141,6 +141,8 @@ class QuotationFormPage extends Component
         $this->lines[$i]['unit_id'] = $p['sales_unit_id'] ?? $p['base_unit_id'] ?? '';
         $this->lines[$i]['sku'] = $p['sku'] ?? '';
         $this->lines[$i]['description'] = $p['name'] ?? '';
+        $allowedKa = array_values(array_filter((array) ($p['breaking_capacities'] ?? [])));
+        $this->lines[$i]['breaking_capacity'] = count($allowedKa) === 1 ? $allowedKa[0] : '';
         $this->lines[$i]['suggested_price'] = null;
         $this->lines[$i]['requested_price'] = '';
         $this->lines[$i]['discount_mode'] = 'percent';

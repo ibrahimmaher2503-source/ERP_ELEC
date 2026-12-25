@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
 
 class ProductsService implements ProductsApi
 {
-    private const FIELDS = ['id', 'sku', 'name', 'name_en', 'short_description', 'kind', 'tracking', 'base_unit_id', 'purchase_unit_id', 'sales_unit_id', 'category_id', 'brand_id', 'model', 'barcode', 'active', 'version', 'attributes'];
+    private const FIELDS = ['id', 'sku', 'name', 'name_en', 'short_description', 'kind', 'tracking', 'base_unit_id', 'purchase_unit_id', 'sales_unit_id', 'category_id', 'brand_id', 'model', 'breaking_capacities', 'barcode', 'active', 'version', 'attributes'];
 
     private function authorizeInventory(int $actor): void
     {
@@ -135,6 +135,60 @@ class ProductsService implements ProductsApi
             'spec_ampere' => $ampere,
             'spec_kilo' => $kilo,
         ];
+    }
+
+    /** @param array<int,mixed> $values @return list<string> */
+    public function normalizeBreakingCapacities(array $values): array
+    {
+        $normalized = [];
+        $seen = [];
+        foreach ($values as $raw) {
+            $item = trim(preg_replace('/\s+/u', ' ', str_replace("\0", '', (string) $raw)));
+            if ($item === '') {
+                continue;
+            }
+            if (preg_match('/^\d+(?:\.\d{1,2})?$/D', $item)) {
+                $item .= ' kA';
+            } elseif (preg_match('/^(\d+(?:\.\d{1,2})?)\s*ka$/iD', $item, $m)) {
+                $item = $m[1].' kA';
+            }
+            if (mb_strlen($item) > 40) {
+                throw ValidationException::withMessages(['breaking_capacities' => 'قيمة سعة القطع (kA) طويلة جدًا (الحد الأقصى 40 حرفًا).']);
+            }
+            $key = mb_strtolower($item);
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $normalized[] = $item;
+            }
+        }
+        if (count($normalized) > 30) {
+            throw ValidationException::withMessages(['breaking_capacities' => 'الحد الأقصى 30 قيمة لسعة القطع (kA) لكل صنف.']);
+        }
+
+        return $normalized;
+    }
+
+    public function validateBreakingCapacity(array $product, ?string $value, string $errorKey = 'breaking_capacity'): ?string
+    {
+        $allowed = array_values(array_filter(array_map(fn ($v) => trim((string) $v), (array) ($product['breaking_capacities'] ?? []))));
+        $val = trim((string) ($value ?? ''));
+
+        if ($allowed !== []) {
+            if ($val === '') {
+                throw ValidationException::withMessages([$errorKey => 'يجب اختيار سعة القطع (kA) لهذا الصنف قبل الحفظ.']);
+            }
+            if (! in_array($val, $allowed, true)) {
+                throw ValidationException::withMessages([$errorKey => 'قيمة سعة القطع المختارة غير معرّفة لهذا الصنف؛ اختر من القائمة المسموحة فقط.']);
+            }
+
+            return $val;
+        }
+
+        if ($val !== '') {
+            throw ValidationException::withMessages([$errorKey => 'لا توجد قيم سعة قطع (kA) معرّفة لهذا الصنف؛ عرّفها أولاً من شاشة الصنف ولا يُسمح بالإدخال الحر.']);
+        }
+
+        return null;
     }
 
     public function guidedCatalog(int $actor, string $search = '', ?int $categoryId = null, ?int $brandId = null): array

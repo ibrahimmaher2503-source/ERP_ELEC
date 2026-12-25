@@ -30,7 +30,7 @@ final class SalesOrderActions
 
     public function snapshot(SalesOrder $r): array
     {
-        return ['order' => $r->only(['branch_id', 'branch_snapshot', 'customer_id', 'customer_snapshot', 'source_type', 'project_name', 'customer_reference', 'order_date', 'requested_delivery_date', 'currency', 'discount_mode', 'discount_value', 'tax_treatment', 'tax_exempt_reason', 'payment_terms', 'delivery_terms', 'notes', 'calculation']), 'lines' => $r->lines->map(fn ($l) => $l->only(['position', 'product_id', 'unit_id', 'product_snapshot', 'description', 'quantity', 'suggested_price', 'requested_price', 'price_source', 'discount_mode', 'discount_value', 'override_reason', 'spec_model', 'spec_type', 'spec_ampere', 'spec_kilo', 'serial_reference', 'accessories_note']))->all()];
+        return ['order' => $r->only(['branch_id', 'branch_snapshot', 'customer_id', 'customer_snapshot', 'source_type', 'project_name', 'customer_reference', 'order_date', 'requested_delivery_date', 'currency', 'discount_mode', 'discount_value', 'tax_treatment', 'tax_exempt_reason', 'payment_terms', 'delivery_terms', 'notes', 'calculation']), 'lines' => $r->lines->map(fn ($l) => $l->only(['position', 'product_id', 'unit_id', 'product_snapshot', 'description', 'quantity', 'suggested_price', 'requested_price', 'price_source', 'discount_mode', 'discount_value', 'override_reason', 'breaking_capacity', 'spec_model', 'spec_type', 'spec_ampere', 'spec_kilo', 'serial_reference', 'accessories_note']))->all()];
     }
 
     public function save(int $actor, array $input, ?int $id = null, ?int $expectedVersion = null): SalesOrder
@@ -54,6 +54,7 @@ final class SalesOrderActions
             'lines.*.spec_type' => ['nullable', 'string', 'max:200', 'not_regex:/\x00/'],
             'lines.*.spec_ampere' => ['nullable', 'string', 'max:120', 'not_regex:/\x00/'],
             'lines.*.spec_kilo' => ['nullable', 'string', 'max:120', 'not_regex:/\x00/'],
+            'lines.*.breaking_capacity' => ['nullable', 'string', 'max:60', 'not_regex:/\x00/'],
             'lines.*.serial_reference' => ['nullable', 'string', 'max:4000', 'not_regex:/\x00/'],
             'lines.*.accessories_note' => ['nullable', 'string', 'max:4000', 'not_regex:/\x00/'],
         ])->validate();
@@ -96,6 +97,7 @@ final class SalesOrderActions
                 }
                 $productRecord = app(ProductsApi::class)->getProduct(new GetProductRequest($actor, (int) $line['product_id']))->product;
                 $defaults = app(ProductsApi::class)->extractGuidedSpec($productRecord);
+                $breakingCapacity = app(ProductsApi::class)->validateBreakingCapacity($productRecord, $line['breaking_capacity'] ?? null, "lines.$i.breaking_capacity");
                 $lines[] = [
                     'position' => $i + 1,
                     'product_id' => $snapshot['id'],
@@ -109,10 +111,11 @@ final class SalesOrderActions
                     'discount_mode' => $line['discount_mode'],
                     'discount_value' => $line['discount_value'],
                     'override_reason' => $line['override_reason'] ?? null,
+                    'breaking_capacity' => $breakingCapacity,
                     'spec_model' => trim((string) ($line['spec_model'] ?? '')) ?: ($defaults['spec_model'] ?: null),
                     'spec_type' => trim((string) ($line['spec_type'] ?? '')) ?: ($defaults['spec_type'] ?: null),
                     'spec_ampere' => trim((string) ($line['spec_ampere'] ?? '')) ?: ($defaults['spec_ampere'] ?: null),
-                    'spec_kilo' => trim((string) ($line['spec_kilo'] ?? '')) ?: ($defaults['spec_kilo'] ?: null),
+                    'spec_kilo' => $breakingCapacity ?: (trim((string) ($line['spec_kilo'] ?? '')) ?: ($defaults['spec_kilo'] ?: null)),
                     'serial_reference' => trim((string) ($line['serial_reference'] ?? '')) ?: null,
                     'accessories_note' => trim((string) ($line['accessories_note'] ?? '')) ?: null,
                 ];

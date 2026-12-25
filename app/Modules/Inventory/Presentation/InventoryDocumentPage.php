@@ -106,7 +106,7 @@ final class InventoryDocumentPage extends Component
         session()->flash('status', 'تم تحديد الصنف بالباركود. أدخل العدد الفعلي ثم احفظ المسودة.');
     }
 
-    public array $form = ['warehouse_id' => '', 'destination_id' => '', 'issue_purpose' => 'standard', 'reason' => '', 'lines' => [['product_id' => '', 'quantity' => '']]];
+    public array $form = ['warehouse_id' => '', 'destination_id' => '', 'issue_purpose' => 'standard', 'reason' => '', 'lines' => [['product_id' => '', 'quantity' => '', 'breaking_capacity' => '']]];
 
     public function mount(string $kind = 'opening', ?int $document = null): void
     {
@@ -152,7 +152,7 @@ final class InventoryDocumentPage extends Component
         }
         $this->version = $r->version;
         $this->creationKey = $r->creation_key;
-        $this->form = ['warehouse_id' => $r->warehouse_id, 'destination_id' => $r->destination_id ?? '', 'issue_purpose' => $r->issue_purpose ?? 'standard', 'reason' => $r->reason, 'lines' => DB::table('inventory_document_lines')->where('document_id', $r->id)->orderBy('id')->get()->map(fn ($l) => ['product_id' => $l->product_id, 'quantity' => InventoryDisplay::inputQty($l->quantity), 'unit_cost' => $l->unit_cost !== null ? InventoryDisplay::inputQty($l->unit_cost) : '', 'cost_reference' => $l->cost_reference ?? '', 'serials' => implode("\n", json_decode($l->serials, true))])->all()];
+        $this->form = ['warehouse_id' => $r->warehouse_id, 'destination_id' => $r->destination_id ?? '', 'issue_purpose' => $r->issue_purpose ?? 'standard', 'reason' => $r->reason, 'lines' => DB::table('inventory_document_lines')->where('document_id', $r->id)->orderBy('id')->get()->map(fn ($l) => ['product_id' => $l->product_id, 'breaking_capacity' => $l->breaking_capacity ?? '', 'quantity' => InventoryDisplay::inputQty($l->quantity), 'unit_cost' => $l->unit_cost !== null ? InventoryDisplay::inputQty($l->unit_cost) : '', 'cost_reference' => $l->cost_reference ?? '', 'serials' => implode("\n", json_decode($l->serials, true))])->all()];
     }
 
     public function template()
@@ -193,7 +193,7 @@ final class InventoryDocumentPage extends Component
     public function addLine(): void
     {
         if (count($this->form['lines']) < 100) {
-            $this->form['lines'][] = ['product_id' => '', 'quantity' => ''];
+            $this->form['lines'][] = ['product_id' => '', 'quantity' => '', 'breaking_capacity' => ''];
         }
     }
 

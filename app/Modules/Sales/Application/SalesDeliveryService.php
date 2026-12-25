@@ -85,7 +85,7 @@ final class SalesDeliveryService implements SalesDeliverySources
             ->join('sales_order_issues as i', 'i.order_id', '=', 'o.id')
             ->whereIn('dl.id', $ids)->orderBy('dl.id')->lockForUpdate()
             ->get(['dl.id as delivery_line_id', 'dl.quantity as delivered_quantity', 'd.id as delivery_id', 'd.status as delivery_status',
-                'l.id as order_line_id', 'l.position', 'l.product_id', 'l.description', 'l.quantity as ordered_quantity',
+                'l.id as order_line_id', 'l.position', 'l.product_id', 'l.description', 'l.breaking_capacity', 'l.quantity as ordered_quantity',
                 'o.id as order_id', 'o.branch_id', 'o.customer_id', 'o.customer_snapshot', 'o.tax_treatment', 'o.tax_exempt_reason', 'i.tax_snapshot']);
         abort_unless($rows->count() === count($ids), 409, 'يلزم اختيار بنود تسليم مؤكدة فعلياً.');
         $first = $rows->first();

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Products\Presentation;
 
+use App\Modules\Organization\Application\Contracts\OrganizationApi;
 use App\Modules\Products\Application\Contracts\ProductsApi;
 use App\Modules\Products\Application\ProductAccess;
 use App\Modules\Products\Application\ProductActions;
@@ -16,6 +17,8 @@ class ProductDetailsPage extends Component
     #[Locked]
     public int $productId;
 
+    public bool $deleteModalOpen = false;
+
     public function mount(int $product): void
     {
         $this->productId = $product;
@@ -29,6 +32,7 @@ class ProductDetailsPage extends Component
     public function deleteProduct(int $version)
     {
         app(ProductActions::class)->delete(auth()->id(), $this->productId, $version);
+        $this->deleteModalOpen = false;
         session()->flash('status', 'تم حذف الصنف بنجاح.');
 
         return $this->redirectRoute('products.index', navigate: true);
@@ -61,6 +65,7 @@ class ProductDetailsPage extends Component
             'audit' => app(ProductHistoryReader::class)->forProduct($product->id),
             'canUpdate' => $access->allows($actor, 'M02.product_update'),
             'canStatus' => $access->allows($actor, 'M02.product_status'),
+            'canDelete' => $access->allows($actor, 'M02.product_status') && app(OrganizationApi::class)->isAdministrator($actor),
             'canNotes' => $canNotes,
             'canMedia' => true,
             'canPrices' => $canPrices,

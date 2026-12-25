@@ -54,7 +54,8 @@ final class QuotationIssuance
                 $price = $line->requested_price ?? $line->suggested_price;
                 $taxLines[] = ['product_id' => $line->product_id, 'quantity' => $line->quantity, 'unit_price' => $price,
                     'discount' => bcadd($draft['lines'][$i]['discount'], '0', 32)];
-                $rows[] = [$line->product_snapshot['sku'], $line->description, $line->product_snapshot['unit_name'], $line->quantity, $price,
+                $kaSuffix = ! empty($line->breaking_capacity) ? ' (سعة القطع: '.$line->breaking_capacity.')' : '';
+                $rows[] = [$line->product_snapshot['sku'], $line->description.$kaSuffix, $line->product_snapshot['unit_name'], $line->quantity, $price,
                     bcadd($draft['lines'][$i]['discount'], '0', 8)];
             }
             $taxTreatment = $r->tax_treatment ?? 'rule';

@@ -97,7 +97,10 @@
                                                 @if(!empty($spec['spec_type']))<span class="orders-badge" data-size="sm" data-tone="neutral">النوع: <bdi>{{ $spec['spec_type'] }}</bdi></span>@endif
                                                 @if(!empty($spec['spec_ampere']))<span class="orders-badge" data-size="sm" data-tone="info"><bdi>{{ $spec['spec_ampere'] }}</bdi></span>@endif
                                                 @if(!empty($spec['spec_kilo']))<span class="orders-badge" data-size="sm" data-tone="info"><bdi>{{ $spec['spec_kilo'] }}</bdi></span>@endif
-                                                @if(empty($spec['spec_model']) && empty($spec['spec_ampere']) && empty($spec['spec_kilo']))
+                                                @foreach((array) ($product->breaking_capacities ?? []) as $kaBadge)
+                                                    <span class="orders-badge" data-size="sm" data-tone="info"><bdi>{{ $kaBadge }}</bdi></span>
+                                                @endforeach
+                                                @if(empty($spec['spec_model']) && empty($spec['spec_ampere']) && empty($spec['spec_kilo']) && empty($product->breaking_capacities))
                                                     <span class="text-xs font-normal text-slate-500">{{ $product->short_description ?: '—' }}</span>
                                                 @endif
                                             </span>
@@ -122,8 +125,10 @@
                                             @if ($canPrices && \Illuminate\Support\Facades\Route::has('products.prices'))<flux:menu.item :href="route('products.prices', $product->id)" icon="banknotes" wire:navigate>أسعار البيع المعتمدة</flux:menu.item>@endif
                                             @if ($canStatus)
                                                 <flux:menu.item wire:click="changeStatus({{ $product->id }}, {{ $product->version }})" icon="power">{{ $product->active ? 'تعطيل الصنف' : 'تفعيل الصنف' }}</flux:menu.item>
+                                            @endif
+                                            @if ($canDelete ?? false)
                                                 <flux:menu.separator />
-                                                <flux:menu.item wire:click="deleteProduct({{ $product->id }}, {{ $product->version }})" wire:confirm="هل أنت متأكد من حذف الصنف «{{ $product->name }}» نهائياً؟ (لن يُحذف إذا كان مرتبطاً بحركات مخزون أو فواتير أو عروض)" icon="trash" variant="danger">حذف الصنف</flux:menu.item>
+                                                <flux:menu.item wire:click="confirmDeleteProduct({{ $product->id }}, {{ $product->version }})" icon="trash" variant="danger">حذف الصنف</flux:menu.item>
                                             @endif
                                         </flux:menu>
                                     </flux:dropdown>
@@ -247,4 +252,21 @@
             </div>
         </form>
     </flux:modal>
+
+    @if ($canDelete ?? false)
+        <flux:modal wire:model="deleteModalOpen" class="max-w-lg">
+            <div class="space-y-4">
+                <flux:heading size="lg">تأكيد حذف الصنف نهائيًا</flux:heading>
+                <p class="text-sm leading-6 text-slate-600">يُسمح بالحذف لمدير النظام فقط وللأصناف التي لا يوجد لها أي رصيد أو حركات مخزون أو فواتير أو عروض أسعار أو سيريالات مسجلة، وسيُسجَّل الحذف في سجل التدقيق.</p>
+                <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
+                    <div><span class="text-slate-600">اسم الصنف:</span> <strong class="text-slate-900">{{ $deleteProductName }}</strong></div>
+                    <div class="mt-1"><span class="text-slate-600">رمز الصنف (SKU):</span> <strong class="text-red-900"><bdi>{{ $deleteProductSku }}</bdi></strong></div>
+                </div>
+                <div class="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                    <flux:button type="button" variant="ghost" wire:click="$set('deleteModalOpen', false)">إلغاء</flux:button>
+                    <flux:button type="button" variant="danger" icon="trash" wire:click="executeConfirmedDelete" wire:loading.attr="disabled">تأكيد الحذف النهائي</flux:button>
+                </div>
+            </div>
+        </flux:modal>
+    @endif
 </div>

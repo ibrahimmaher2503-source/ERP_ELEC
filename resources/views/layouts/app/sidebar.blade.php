@@ -136,7 +136,7 @@
                     @endif
                     @if(app(\App\Modules\WorkshopRepairs\Application\WorkshopAccess::class)->branches(auth()->id()))
                     <flux:sidebar.group heading="الورش والإصلاح" icon="cog-6-tooth" expandable :expanded="request()->routeIs('workshops.*')">
-                    @foreach(['dashboard'=>'لوحة الورش','intakes'=>'استلام المعدات','jobs'=>'أوامر الإصلاح','reports'=>'تقارير الورش','settings'=>'إعداد الورش'] as $destination=>$label)
+                    @foreach(['dashboard'=>'لوحة الورش','intakes'=>'استلام المعدات','jobs'=>'أوامر الإصلاح','temporary-outs'=>'الخروج المؤقت (بديل / إيجار)','reports'=>'تقارير الورش','settings'=>'إعداد الورش'] as $destination=>$label)
                     @if($destination!=='reports'||app(\App\Modules\WorkshopRepairs\Application\WorkshopAccess::class)->branches(auth()->id(),'reports_view'))<flux:sidebar.item :href="route('workshops.'.$destination)" :current="request()->routeIs('workshops.'.$destination, 'workshops.'.$destination.'.*')" wire:navigate>{{ $label }}</flux:sidebar.item>@endif
                     @endforeach
                     </flux:sidebar.group>

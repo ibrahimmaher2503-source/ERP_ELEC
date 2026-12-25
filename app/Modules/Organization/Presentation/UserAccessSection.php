@@ -132,7 +132,11 @@ class UserAccessSection extends Component
         $isAutoScopedAdmin = $target->active && $target->email_verified_at !== null && $roles->contains('code', 'Administrator');
         $warehouses = $this->historyOnly ? collect() : collect(app(InventoryApi::class)->warehouseDirectory(Auth::id()));
         $warehouseNames = $warehouses->pluck('name', 'id');
-        $warehouseScopeMap = $this->historyOnly ? [] : $access->warehouseScopeMap($target->id);
+        $warehouseScopeMap = $this->historyOnly
+            ? []
+            : ($isAutoScopedAdmin
+                ? $warehouses->mapWithKeys(fn ($w) => [(int) $w['id'] => (int) $w['branch_id']])->all()
+                : $access->warehouseScopeMap($target->id, Auth::id()));
         $effective = [];
         $pendingScopePermissions = [];
         $warehouseScopes = $this->historyOnly ? collect() : DB::table('user_warehouse_scopes')->where('user_id', $target->id)->get();

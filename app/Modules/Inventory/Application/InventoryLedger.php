@@ -86,7 +86,7 @@ final class InventoryLedger
         if (bccomp($on, '0', 8) < 0 || bccomp($reserved, '0', 8) < 0 || bccomp($on, bcadd($reserved, $b->unavailable, 8), 8) < 0) {
             InventoryActions::fail('الكمية المتاحة لا تكفي؛ لا يمكن الصرف من رصيد محجوز لطلب آخر.');
         }
-        $movementId = DB::table('inventory_movements')->insertGetId(['reversal_id' => $reversal, 'operation' => $operation, 'source_module' => $sourceModule, 'source_id' => $sourceId, 'source_line' => $sourceLine, 'document_id' => $document, 'warehouse_id' => $warehouse, 'product_id' => $line['product_id'], 'quantity' => $delta, 'base_unit_id' => $line['base_unit_id'], 'sku' => $line['sku'], 'product_name' => $line['product_name'], 'actor_id' => $actor, 'posted_at' => now(), 'idempotency_key' => $key]);
+        $movementId = DB::table('inventory_movements')->insertGetId(['reversal_id' => $reversal, 'operation' => $operation, 'source_module' => $sourceModule, 'source_id' => $sourceId, 'source_line' => $sourceLine, 'document_id' => $document, 'warehouse_id' => $warehouse, 'product_id' => $line['product_id'], 'quantity' => $delta, 'base_unit_id' => $line['base_unit_id'], 'sku' => $line['sku'], 'product_name' => $line['product_name'], 'breaking_capacity' => $line['breaking_capacity'] ?? null, 'actor_id' => $actor, 'posted_at' => now(), 'idempotency_key' => $key]);
         if ($p['tracking'] === 'serial') {
             app(InventorySerials::class)->post($actor, $line, DB::table('inventory_movements')->find($movementId));
         }

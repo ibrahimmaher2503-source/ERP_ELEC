@@ -3,10 +3,14 @@
 namespace App\Modules\WorkshopRepairs\Application;
 
 use App\Modules\System\Application\Contracts\OfficialDocuments;
+use App\Modules\WorkshopRepairs\Presentation\WorkshopDisplay;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Mpdf\Mpdf;
+use Mpdf\Output\Destination;
 
 final class WorkshopDocuments
 {
@@ -57,6 +61,25 @@ final class WorkshopDocuments
         abort_unless($v, 404);
         $d = app(OfficialDocuments::class)->retrieve($v->document_id);
 
-        return response($d['bytes'], 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$d['number'].'.pdf"', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        $row = DB::table('system_official_documents')->find($v->document_id);
+        $bytes = $d['bytes'];
+        if ($row && is_string($row->snapshot)) {
+            $snapshot = json_decode($row->snapshot, true);
+            if (is_array($snapshot)) {
+                $localized = WorkshopDisplay::localizeDocumentSnapshot($snapshot);
+                if ($localized !== $snapshot) {
+                    $temp = storage_path('app/private/mpdf');
+                    File::ensureDirectoryExists($temp, 0700);
+                    $pdf = new Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'tempDir' => $temp, 'default_font' => 'dejavusans', 'autoScriptToLang' => true, 'autoLangToFont' => true]);
+                    $pdf->SetDirectionality('rtl');
+                    $pdf->SetTitle($d['number']);
+                    $pdf->SetAuthor($localized['company']['legal_name'] ?? '');
+                    $pdf->WriteHTML(view('system.official-document', ['snapshot' => $localized])->render());
+                    $bytes = $pdf->Output('', Destination::STRING_RETURN);
+                }
+            }
+        }
+
+        return response($bytes, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$d['number'].'.pdf"', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

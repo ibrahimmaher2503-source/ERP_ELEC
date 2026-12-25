@@ -42,7 +42,7 @@ final class ConvertAcceptedQuotation
             $input += ['creation_key' => $key, 'branch_id' => $branch, 'order_date' => now('Africa/Cairo')->toDateString(),
                 'customer_reference' => $acceptance->reference, 'lines' => []];
             foreach ($snapshot['lines'] as $line) {
-                $input['lines'][] = array_intersect_key($line, array_flip(['product_id', 'unit_id', 'description', 'quantity', 'discount_mode', 'discount_value', 'override_reason']))
+                $input['lines'][] = array_intersect_key($line, array_flip(['product_id', 'unit_id', 'description', 'quantity', 'discount_mode', 'discount_value', 'override_reason', 'breaking_capacity']))
                     + ['requested_price' => $line['requested_price'] ?? $line['suggested_price']];
             }
             $order = app(SalesOrderActions::class)->save($actor, $input);

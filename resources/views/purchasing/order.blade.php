@@ -203,10 +203,24 @@
                                 </div>
 
                                 <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                    @php($selectedPoProduct = !empty($line['product_id']) ? collect($products)->firstWhere('id', (int) $line['product_id']) : null)
+                                    @php($poKaOptions = array_values(array_filter((array) ($selectedPoProduct['breaking_capacities'] ?? []))))
                                     <flux:input wire:model="form.lines.{{ $i }}.spec_model" label="الطرازات / الموديل" placeholder="مثال: MCCB-3P-100A" maxlength="200" />
                                     <flux:input wire:model="form.lines.{{ $i }}.spec_type" label="النوع / الأقطاب" placeholder="مثال: ثلاثي 3P / هوائي / حراري" maxlength="200" />
                                     <flux:input wire:model="form.lines.{{ $i }}.spec_ampere" label="الأمبير" placeholder="مثال: 100 A" maxlength="120" />
-                                    <flux:input wire:model="form.lines.{{ $i }}.spec_kilo" label="أمر الكيلو (kA / kW)" placeholder="مثال: 36 kA أو 15 kW" maxlength="120" />
+                                    @if($poKaOptions !== [])
+                                        <div>
+                                            <flux:select wire:model.live="form.lines.{{ $i }}.breaking_capacity" label="سعة القطع (kA) *" required>
+                                                <option value="">اختر سعة القطع</option>
+                                                @foreach($poKaOptions as $kaOpt)
+                                                    <option value="{{ $kaOpt }}">{{ $kaOpt }}</option>
+                                                @endforeach
+                                            </flux:select>
+                                            <flux:error name="lines.{{ $i }}.breaking_capacity" />
+                                        </div>
+                                    @else
+                                        <flux:input wire:model="form.lines.{{ $i }}.spec_kilo" label="القدرة (kW) / ملاحظة فنية" placeholder="مثال: 15 kW" maxlength="120" />
+                                    @endif
                                 </div>
                             </div>
 

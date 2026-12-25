@@ -11,9 +11,9 @@ td, th { border: 1px solid #cbd5e1; padding: 6px; text-align: right; } th { back
 @if($snapshot['company']['tax_registration'])<p>التسجيل الضريبي: {{ $snapshot['company']['tax_registration'] }}</p>@endif
 <h2>{{ $snapshot['content']['title'] }} · {{ $snapshot['number'] }}</h2>
 <p class="meta">التاريخ: {{ $snapshot['date'] }} · الإصدار: {{ $snapshot['revision'] }} · العملة: EGP</p>
-@foreach($snapshot['content']['fields'] ?? [] as $label => $value)<p><strong>{{ $label }}:</strong> {{ $value }}</p>@endforeach
+@foreach($snapshot['content']['fields'] ?? [] as $label => $value)<p><strong>{{ $label }}:</strong> {{ \App\Modules\WorkshopRepairs\Presentation\WorkshopDisplay::translateStatus($value) }}</p>@endforeach
 <table><thead><tr>@foreach($snapshot['content']['columns'] as $label)<th>{{ $label }}</th>@endforeach</tr></thead><tbody>
-@foreach($snapshot['content']['rows'] as $row)<tr>@foreach($row as $value)<td>{{ $value }}</td>@endforeach</tr>@endforeach
+@foreach($snapshot['content']['rows'] as $row)<tr>@foreach($row as $value)<td>{{ \App\Modules\WorkshopRepairs\Presentation\WorkshopDisplay::translateStatus($value) }}</td>@endforeach</tr>@endforeach
 </tbody></table>
 @foreach($snapshot['content']['totals'] ?? [] as $label => $value)<p><strong>{{ $label }}: {{ $value }} EGP</strong></p>@endforeach
 @if(isset($snapshot['content']['tax']))

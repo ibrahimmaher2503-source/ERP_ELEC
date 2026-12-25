@@ -14,13 +14,31 @@
         <x-slot:actions>
             @if ($canUpdate)<flux:button :href="route('products.edit', $product->id)" variant="primary" icon="pencil-square" wire:navigate>تعديل الصنف</flux:button>@endif
             @if ($canPrices && \Illuminate\Support\Facades\Route::has('products.prices'))<flux:button :href="route('products.prices', $product->id)" icon="banknotes" wire:navigate>إدارة الأسعار</flux:button>@endif
-            @if ($canStatus ?? false)<flux:button type="button" variant="danger" icon="trash" wire:click="deleteProduct({{ $product->version }})" wire:confirm="هل أنت متأكد من حذف الصنف «{{ $product->name }}» نهائياً؟">حذف الصنف</flux:button>@endif
+            @if ($canDelete ?? false)<flux:button type="button" variant="danger" icon="trash" wire:click="$set('deleteModalOpen', true)">حذف الصنف</flux:button>@endif
             <flux:button :href="route('products.index')" icon="arrow-right" wire:navigate>العودة للأصناف</flux:button>
         </x-slot:actions>
     </x-page.heading>
     <x-ui.validation-summary />
 
     @if (session('status'))<flux:callout variant="success" class="erp-feedback--success" role="status">{{ session('status') }}</flux:callout>@endif
+    <flux:error name="status" />
+
+    @if ($canDelete ?? false)
+        <flux:modal wire:model="deleteModalOpen" class="max-w-lg">
+            <div class="space-y-4">
+                <flux:heading size="lg">تأكيد حذف الصنف نهائيًا</flux:heading>
+                <p class="text-sm leading-6 text-slate-600">هل أنت متأكد من حذف الصنف التالي؟ يُسمح بالحذف فقط للأصناف التي لا يوجد لها أي رصيد أو حركات مخزون أو فواتير أو عروض أسعار أو سيريالات مسجلة، وسيُسجَّل الحذف في سجل التدقيق.</p>
+                <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
+                    <div><span class="text-slate-600">اسم الصنف:</span> <strong class="text-slate-900">{{ $product->name }}</strong></div>
+                    <div class="mt-1"><span class="text-slate-600">رمز الصنف (SKU):</span> <strong class="text-red-900"><bdi>{{ $product->sku }}</bdi></strong></div>
+                </div>
+                <div class="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                    <flux:button type="button" variant="ghost" wire:click="$set('deleteModalOpen', false)">إلغاء</flux:button>
+                    <flux:button type="button" variant="danger" icon="trash" wire:click="deleteProduct({{ $product->version }})" wire:loading.attr="disabled">تأكيد الحذف النهائي</flux:button>
+                </div>
+            </div>
+        </flux:modal>
+    @endif
 
     <section class="orders-summary" aria-label="ملخص المواصفات الكهربائية للصنف">
         <div>
@@ -44,8 +62,8 @@
             <small>الوحدة: {{ $product->baseUnit?->name ?: '—' }}</small>
         </div>
         <div>
-            <span>أمر الكيلو (kA / kW)</span>
-            <strong><bdi>{{ $guidedSpecs['spec_kilo'] ?: 'غير محدد' }}</bdi></strong>
+            <span>سعة القطع (kA) / القدرة</span>
+            <strong><bdi>{{ ! empty($product->breaking_capacities) ? implode(' · ', $product->breaking_capacities) : ($guidedSpecs['spec_kilo'] ?: 'غير محدد') }}</bdi></strong>
             <small><x-erp.status-badge :active="$product->active" /></small>
         </div>
     </section>

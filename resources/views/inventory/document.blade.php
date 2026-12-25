@@ -121,6 +121,17 @@
                                 <flux:input label="{{ $qtyLabel }}" wire:model="form.lines.{{ $i }}.quantity" inputmode="decimal" required />
                                 <flux:button icon="trash" variant="danger" wire:click="removeLine({{ $i }})" aria-label="حذف السطر" />
                             </div>
+                            @php($invKaOptions = array_values(array_filter((array) ($picked['breaking_capacities'] ?? []))))
+                            @if($invKaOptions !== [])
+                                <div class="mt-3 max-w-xs">
+                                    <flux:select label="سعة القطع (kA) *" wire:model.live="form.lines.{{ $i }}.breaking_capacity" required>
+                                        <option value="">اختر سعة القطع</option>
+                                        @foreach($invKaOptions as $kaOpt)
+                                            <option value="{{ $kaOpt }}">{{ $kaOpt }}</option>
+                                        @endforeach
+                                    </flux:select>
+                                </div>
+                            @endif
                             @if($kind==='adjustment')
                             <div class="inventory-line-grid mt-3"><flux:input label="تكلفة الوحدة للفرق الموجب ج.م" wire:model="form.lines.{{ $i }}.unit_cost" inputmode="decimal" /><flux:input label="مرجع تقييم الفرق الموجب" wire:model="form.lines.{{ $i }}.cost_reference" /></div>
                             @endif
@@ -172,7 +183,7 @@
                     @foreach($lines as $line)
                         @php($lineSerials = json_decode($line->serials ?? '[]', true))
                         <tr role="row" wire:key="readonly-line-{{ $line->id }}">
-                            <td role="cell" data-label="الصنف"><div><strong>{{ $line->product_name }}</strong><small class="block text-slate-500"><bdi>{{ $line->sku }}</bdi></small></div></td>
+                            <td role="cell" data-label="الصنف"><div><strong>{{ $line->product_name }}</strong>@if(!empty($line->breaking_capacity)) <span class="inventory-badge !ms-1" data-tone="info">{{ $line->breaking_capacity }}</span>@endif<small class="block text-slate-500"><bdi>{{ $line->sku }}</bdi></small></div></td>
                             <td role="cell" data-label="الوحدة"><div>{{ $line->unit_name }}</div></td>
                             <td role="cell" data-label="{{ $qtyLabel }}"><div class="font-semibold tabular-nums" dir="ltr">{{ D::qty($line->quantity) }}</div></td>
                             @if($kind==='count')

@@ -136,7 +136,7 @@ final class WorkshopsPage extends Component
             return $w;
         });
         $stats = (clone $jobs)->selectRaw('status,count(*) total')->groupBy('status')->pluck('total', 'status')->all();
-        $workload = (clone $jobs)->whereNotIn('status', ['delivered', 'returned_unrepaired'])->whereNotNull('technician_id')->selectRaw('technician_id,workshop_id,count(*) total,coalesce(sum(estimated_minutes),0) planned_minutes')->groupBy('technician_id', 'workshop_id')->get();
+        $workload = (clone $jobs)->whereNotIn('status', ['delivered', 'returned_unrepaired'])->whereNotNull('technician_id')->selectRaw('technician_id,workshop_id,count(*) total,coalesce(sum(coalesce(estimated_days, round(estimated_minutes / 1440.0, 2))),0) planned_days')->groupBy('technician_id', 'workshop_id')->get();
         $turnaround = DB::table('workshop_deliveries as d')->join('workshop_intakes as i', 'i.id', '=', 'd.intake_id')->whereIn('i.id', (clone $intakes)->select('id'))->selectRaw('round(avg(extract(epoch from (d.delivered_at-i.received_at))/3600)::numeric,2) average_hours')->value('average_hours');
 
         return view('workshops.index', compact('rows', 'workshops', 'stats', 'access', 'turnaround', 'workload', 'equipment') + ['branches' => $access->branches($actor, 'manage'), 'users' => $branch ? app(OrganizationApi::class)->projectAssignees($actor, $branch) : [], 'warehouses' => $branch ? app(InventoryApi::class)->reservationWarehouses($actor, $branch) : [], 'members' => $this->workshopId ? DB::table('workshop_members')->where('workshop_id', $this->workshopId)->get() : collect(), 'undelivered' => (clone $intakes)->whereNotIn('status', ['draft', 'delivered', 'returned_unrepaired'])->count()]);

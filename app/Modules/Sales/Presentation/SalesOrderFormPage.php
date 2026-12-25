@@ -119,6 +119,7 @@ class SalesOrderFormPage extends Component
                 'spec_type' => $line->spec_type ?? $defaults['spec_type'],
                 'spec_ampere' => $line->spec_ampere ?? $defaults['spec_ampere'],
                 'spec_kilo' => $line->spec_kilo ?? $defaults['spec_kilo'],
+                'breaking_capacity' => $line->breaking_capacity ?? '',
                 'serial_reference' => $line->serial_reference ?? '',
                 'accessories_note' => $line->accessories_note ?? '',
             ];
@@ -194,6 +195,7 @@ class SalesOrderFormPage extends Component
             'spec_type' => '',
             'spec_ampere' => '',
             'spec_kilo' => '',
+            'breaking_capacity' => '',
             'serial_reference' => '',
             'accessories_note' => '',
         ];
@@ -254,6 +256,8 @@ class SalesOrderFormPage extends Component
         $this->lines[$index]['spec_type'] = $specs['spec_type'];
         $this->lines[$index]['spec_ampere'] = $specs['spec_ampere'];
         $this->lines[$index]['spec_kilo'] = $specs['spec_kilo'];
+        $allowedKa = array_values(array_filter((array) ($product['breaking_capacities'] ?? [])));
+        $this->lines[$index]['breaking_capacity'] = count($allowedKa) === 1 ? $allowedKa[0] : '';
         $this->lines[$index]['suggested_price'] = null;
         $this->lines[$index]['requested_price'] = '';
         $this->lines[$index]['price_source'] = null;
@@ -343,6 +347,7 @@ class SalesOrderFormPage extends Component
                 'spec_type' => $line['spec_type'] ?? null,
                 'spec_ampere' => $line['spec_ampere'] ?? null,
                 'spec_kilo' => $line['spec_kilo'] ?? null,
+                'breaking_capacity' => $line['breaking_capacity'] ?? null,
                 'serial_reference' => $line['serial_reference'] ?? null,
                 'accessories_note' => $line['accessories_note'] ?? null,
             ], $this->lines),

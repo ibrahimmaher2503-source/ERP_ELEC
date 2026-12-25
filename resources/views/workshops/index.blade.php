@@ -48,7 +48,7 @@
 @if($screen==='reports')@include('workshops.report-execution')@endif
 @if($screen==='reports')
 <x-ui.panel><flux:heading>الأحمال الحالية</flux:heading>@forelse($workshops as $workshop)<p class="border-b py-3">{{ $workshop->name }} · {{ $workshop->open_jobs }} / {{ $workshop->capacity }}@if($workshop->open_jobs>$workshop->capacity)<span class="ms-2 text-amber-700">الحمل يتجاوز الطاقة المحددة</span>@endif</p>@empty<p class="py-4">لا توجد ورش مسجلة ضمن نطاقك.</p>@endforelse
-<flux:heading class="mt-4">حمل الفنيين</flux:heading>@forelse($workload as $load)<p class="border-b py-3">الفني #{{ $load->technician_id }} · {{ $workshops->firstWhere('id',$load->workshop_id)?->name }} · {{ $load->total }} إصلاحات · {{ \App\Modules\WorkshopRepairs\Presentation\WorkshopDisplay::formatMinutes((int) $load->planned_minutes) }}</p>@empty<p class="py-3">لا توجد إصلاحات مفتوحة معينة لفني.</p>@endforelse</x-ui.panel>
+<flux:heading class="mt-4">حمل الفنيين</flux:heading>@forelse($workload as $load)<p class="border-b py-3">الفني #{{ $load->technician_id }} · {{ $workshops->firstWhere('id',$load->workshop_id)?->name }} · {{ $load->total }} إصلاحات · {{ \App\Modules\WorkshopRepairs\Presentation\WorkshopDisplay::formatDays($load->planned_days) }}</p>@empty<p class="py-3">لا توجد إصلاحات مفتوحة معينة لفني.</p>@endforelse</x-ui.panel>
 @endif
 @endif
 </div>

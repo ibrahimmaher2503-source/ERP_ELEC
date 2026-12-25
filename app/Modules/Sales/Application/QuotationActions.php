@@ -2,6 +2,8 @@
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Products\Application\Contracts\GetProductRequest;
+use App\Modules\Products\Application\Contracts\ProductsApi;
 use App\Modules\Sales\Application\Contracts\QuotationPricing;
 use App\Modules\Sales\Domain\Quotation;
 use App\Modules\Sales\Domain\QuotationChanged;
@@ -50,6 +52,7 @@ final class QuotationActions
                 'lines.*.quantity' => ['required', 'string'], 'lines.*.requested_price' => ['nullable', 'string'],
                 'lines.*.description' => ['nullable', 'string', 'max:4000'], 'lines.*.discount_mode' => ['required', Rule::in(['percent', 'fixed'])],
                 'lines.*.discount_value' => ['required', 'string'], 'lines.*.override_reason' => ['nullable', 'string', 'max:2000'],
+                'lines.*.breaking_capacity' => ['nullable', 'string', 'max:60'],
             ])->validate();
             if ($id !== null) {
                 app(TenderQuotationDraft::class)->authorize($actor, $id, (int) $data['customer_id']);
@@ -79,7 +82,7 @@ final class QuotationActions
                 if ($price !== null) {
                     DraftAmounts::decimal($price['amount'] ?? null, "lines.$i.suggested_price");
                 }
-                $lines[] = ['position' => $i + 1, 'product_id' => $snapshot['id'], 'unit_id' => (int) $line['unit_id'], 'product_snapshot' => $snapshot, 'description' => trim($line['description'] ?? '') ?: $snapshot['name'], 'quantity' => $line['quantity'], 'suggested_price' => $price['amount'] ?? null, 'requested_price' => ($line['requested_price'] ?? '') === '' ? null : $line['requested_price'], 'price_source' => $price === null ? null : $price, 'discount_mode' => $line['discount_mode'], 'discount_value' => $line['discount_value'], 'override_reason' => $line['override_reason'] ?? null];
+                $lines[] = ['position' => $i + 1, 'product_id' => $snapshot['id'], 'unit_id' => (int) $line['unit_id'], 'product_snapshot' => $snapshot, 'description' => trim($line['description'] ?? '') ?: $snapshot['name'], 'quantity' => $line['quantity'], 'suggested_price' => $price['amount'] ?? null, 'requested_price' => ($line['requested_price'] ?? '') === '' ? null : $line['requested_price'], 'price_source' => $price === null ? null : $price, 'discount_mode' => $line['discount_mode'], 'discount_value' => $line['discount_value'], 'override_reason' => $line['override_reason'] ?? null, 'breaking_capacity' => app(ProductsApi::class)->validateBreakingCapacity(app(ProductsApi::class)->getProduct(new GetProductRequest($actor, (int) $line['product_id']))->product, $line['breaking_capacity'] ?? null, "lines.$i.breaking_capacity")];
             }
             $calculation = app(DraftAmounts::class)->calculate($lines, $data['discount_mode'], $data['discount_value']);
             unset($data['lines']);

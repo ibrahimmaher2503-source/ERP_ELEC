@@ -2,6 +2,7 @@
 
 namespace App\Modules\Products\Presentation;
 
+use App\Modules\Organization\Application\Contracts\OrganizationApi;
 use App\Modules\Products\Application\ProductAccess;
 use App\Modules\Products\Application\ProductActions;
 use App\Modules\Products\Application\ProductCatalogQuery;
@@ -38,6 +39,16 @@ class CatalogPage extends Component
 
     public bool $bulkOpen = false;
 
+    public bool $deleteModalOpen = false;
+
+    public ?int $deleteProductId = null;
+
+    public ?int $deleteProductVersion = null;
+
+    public string $deleteProductName = '';
+
+    public string $deleteProductSku = '';
+
     public array $changes = [];
 
     public function boot(): void
@@ -63,6 +74,30 @@ class CatalogPage extends Component
     {
         app(ProductActions::class)->changeStatus(auth()->id(), $id, $version);
         session()->flash('status', 'تم تحديث حالة الصنف.');
+    }
+
+    public function confirmDeleteProduct(int $id, int $version): void
+    {
+        abort_unless(app(OrganizationApi::class)->isAdministrator(auth()->id()), 403, 'حذف الأصناف متاح لمدير النظام فقط.');
+        $product = Product::findOrFail($id);
+        $this->deleteProductId = $product->id;
+        $this->deleteProductVersion = $version;
+        $this->deleteProductName = $product->name;
+        $this->deleteProductSku = $product->sku;
+        $this->deleteModalOpen = true;
+    }
+
+    public function executeConfirmedDelete(): void
+    {
+        if ($this->deleteProductId === null || $this->deleteProductVersion === null) {
+            return;
+        }
+        $this->deleteProduct($this->deleteProductId, $this->deleteProductVersion);
+        $this->deleteModalOpen = false;
+        $this->deleteProductId = null;
+        $this->deleteProductVersion = null;
+        $this->deleteProductName = '';
+        $this->deleteProductSku = '';
     }
 
     public function deleteProduct(int $id, int $version): void
@@ -131,7 +166,9 @@ class CatalogPage extends Component
             'categories' => Category::withCount('products')->orderBy('name')->get(), 'brands' => Brand::orderBy('name')->get(), 'units' => Unit::orderBy('name')->get(),
             'stats' => ['total' => Product::count(), 'active' => Product::where('active', true)->count(), 'categories' => Category::count()],
             'canCreate' => $access->allows(auth()->id(), 'M02.product_create'), 'canUpdate' => $access->allows(auth()->id(), 'M02.product_update'),
-            'canStatus' => $access->allows(auth()->id(), 'M02.product_status'), 'canMedia' => true,
+            'canStatus' => $access->allows(auth()->id(), 'M02.product_status'),
+            'canDelete' => $access->allows(auth()->id(), 'M02.product_status') && app(OrganizationApi::class)->isAdministrator(auth()->id()),
+            'canMedia' => true,
             'canBulk' => $access->allows(auth()->id(), 'M02.product_bulk_update'), 'canImport' => $access->allows(auth()->id(), 'M02.product_import'), 'canExport' => $access->allows(auth()->id(), 'M02.product_export'), 'bulkFields' => app(ProductDataDefinition::class)->bulkFields(),
         ])->layout('layouts::app', ['title' => 'الأصناف والمنتجات']);
     }

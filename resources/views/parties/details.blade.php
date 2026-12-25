@@ -3,7 +3,7 @@
     @if(session('status'))<flux:callout variant="success" class="erp-feedback--success" role="status">{{ session('status') }}</flux:callout>@endif
     <x-ui.validation-summary />
     <x-ui.panel class="party-profile-header !p-5"><div class="flex flex-wrap items-center gap-5"><span class="party-monogram"><flux:icon :name="$record->entity_type==='organization'?'building-office-2':'user'" class="size-6" /></span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-3"><h2 class="break-words text-xl font-bold">{{ $record->name }}</h2>@include('parties.partials.status',['status'=>$record->status])</div><p class="mt-2 text-sm opacity-70">{{ 'رمز '.$ui->singular }}: <bdi>{{ $record->code }}</bdi></p><div class="mt-3 flex flex-wrap gap-2 text-xs"><span class="party-chip">{{ $record->entity_type==='organization'?'شركة / مؤسسة':'فرد' }}</span>@if($ui->supplier ? $record->category : $record->segment)<span class="party-chip">{{ $ui->supplier ? $record->category->name : $record->segment }}</span>@endif @if($record->city)<span class="party-chip">{{ $record->city }}</span>@endif</div></div><div class="flex flex-wrap gap-2">@if($canUpdate)<flux:button :href="route($ui->route('edit'),$record->id)" wire:navigate icon="pencil-square">تعديل</flux:button>@endif @if($canStatus)<flux:button wire:click="changeStatus('{{ $record->status==='active'?'inactive':'active' }}',{{ $record->version }})" wire:confirm="تأكيد تغيير حالة {{ $ui->singular }}؟" icon="no-symbol">{{ $record->status==='active'?'إيقاف':'تفعيل' }}</flux:button>@endif @if($canContacts)<flux:button wire:click="editContact" icon="user-plus">إضافة جهة اتصال</flux:button>@endif</div></div></x-ui.panel>
-    <nav class="party-tabs" aria-label="أقسام {{ $ui->singular }}">@foreach(['overview'=>['نظرة عامة','squares-2x2'],'contacts'=>['جهات الاتصال والعناوين','user-group'],'financial'=>[$ui->supplier?'المشتريات والحسابات':'الملف المالي','circle-stack'],'documents'=>['المستندات والأنشطة','document-text']] as $key=>[$label,$icon])<button type="button" wire:click="$set('tab','{{ $key }}')" @class(['party-tab','is-current'=>$tab===$key]) aria-current="{{ $tab===$key?'page':'false' }}"><flux:icon :name="$icon" class="size-5" />{{ $label }}</button>@endforeach</nav>
+    <nav class="party-tabs" aria-label="أقسام {{ $ui->singular }}">@foreach(array_merge(['overview'=>['نظرة عامة','squares-2x2'],'contacts'=>['جهات الاتصال والعناوين','user-group'],'financial'=>[$ui->supplier?'المشتريات والحسابات':'الملف المالي','circle-stack']], $ui->supplier ? [] : ['custody'=>['عهد وبدائل مع العميل','arrow-path']], ['documents'=>['المستندات والأنشطة','document-text']]) as $key=>[$label,$icon])<button type="button" wire:click="$set('tab','{{ $key }}')" @class(['party-tab','is-current'=>$tab===$key]) aria-current="{{ $tab===$key?'page':'false' }}"><flux:icon :name="$icon" class="size-5" />{{ $label }}</button>@endforeach</nav>
     @if($tab==='overview')
         <div class="erp-kpi-summary grid grid-cols-2 gap-3 xl:grid-cols-4"><x-erp.stat-card label="جهات الاتصال" :value="$record->contacts->count()" icon="user-group" /><x-erp.stat-card label="العناوين" :value="$record->addresses->count()" icon="map-pin" tone="emerald" /><x-erp.stat-card label="تاريخ التسجيل" :value="$record->created_at->timezone('Africa/Cairo')->format('Y/m/d')" icon="calendar-days" /><x-erp.stat-card label="آخر تحديث" :value="$record->updated_at->timezone('Africa/Cairo')->format('Y/m/d')" icon="clock" tone="orange" /></div>
         <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -21,6 +21,37 @@
     @elseif($tab==='financial')
         <div wire:loading role="status" wire:target="tab" class="party-unavailable">جارٍ تحميل الملف المالي…</div>
         @livewire(\App\Modules\Parties\Presentation\PartyFinancialSection::class, ['entity' => $ui->entity, 'partyId' => $record->id], key('party-financial-'.$ui->entity.'-'.$record->id))
+    @elseif($tab==='custody' && !$ui->supplier)
+        <x-ui.panel class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="party-section-title"><flux:icon.arrow-path class="size-5" /> عهد وبدائل مع العميل</h2>
+                    <p class="text-xs text-slate-500">سجل تشغيلي للبدائل والمعدات المؤجرة خارج المبيعات ولا يُحسب ضمن مديونية العميل.</p>
+                </div>
+                <span class="orders-badge" data-tone="info">عهدة خارج المديونية</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="party-table w-full min-w-[700px] text-sm">
+                    <thead><tr><th>الرقم</th><th>النوع</th><th>الصنف</th><th>سعة القطع (kA)</th><th>السيريال</th><th>الخروج</th><th>الرجوع المتوقع</th><th>الحالة</th></tr></thead>
+                    <tbody>
+                        @forelse($temporaryOuts as $to)
+                            <tr wire:key="party-to-{{ $to['id'] }}">
+                                <td><bdi>{{ $to['number'] }}</bdi></td>
+                                <td>{{ $to['kind'] === 'rental' ? 'إيجار معدة' : 'بديل' }}</td>
+                                <td>{{ $to['product_name'] }}</td>
+                                <td><bdi>{{ $to['breaking_capacity'] ?: '—' }}</bdi></td>
+                                <td><bdi>{{ $to['serial_number'] ?: '—' }}</bdi></td>
+                                <td><bdi>{{ $to['issued_on'] }}</bdi></td>
+                                <td><bdi>{{ $to['expected_return_on'] }}</bdi></td>
+                                <td>{{ \App\Modules\WorkshopRepairs\Application\TemporaryOutQuery::STATUS_LABELS[$to['status']] ?? $to['status'] }}@if($to['is_overdue']) <span class="text-xs font-semibold text-red-700">(متأخر {{ $to['overdue_days'] }} يوم)</span>@endif</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="8"><x-ui.empty-state title="لا توجد عهد أو بدائل مسجلة" description="تظهر البدائل والمعدات المؤجرة لهذا العميل هنا خارج المديونية." icon="arrow-path" /></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </x-ui.panel>
     @elseif($tab==='documents')
         <div class="grid gap-4 lg:grid-cols-[2fr_1fr]"><x-erp.section-card title="المرفقات" icon="document-text">@if($canDocumentView)<div role="region" tabindex="0" aria-label="جدول تفصيلي؛ يمكن التمرير أفقياً لعرض جميع الأعمدة" class="overflow-x-auto"><table class="party-table w-full text-sm"><thead><tr><th>اسم المستند</th><th>نوع الملف</th><th>الحجم</th><th>تاريخ الرفع</th><th>الإجراءات</th></tr></thead><tbody>@forelse($documents as $d)<tr><td>{{ $d->name }}</td><td>{{ $d->mime }}</td><td>{{ number_format($d->size/1024) }} KB</td><td>{{ $d->created_at->timezone('Africa/Cairo')->format('Y/m/d H:i') }}</td><td><flux:button size="sm" :href="route($ui->route('documents'),[$record->id,$d->id])" icon="arrow-down-tray">تحميل</flux:button></td></tr>@empty<tr><td colspan="5"><x-ui.empty-state title="لا توجد مرفقات" description="أرفق المستندات الخاصة بالسجل لعرضها هنا." icon="document-text" /></td></tr>@endforelse</tbody></table></div>@else<p class="party-unavailable">عرض المستندات يتطلب صلاحية مستقلة.</p>@endif</x-erp.section-card>
         <x-erp.section-card title="إضافة مستند" icon="arrow-up-tray">@if($canDocuments)<form wire:submit="addDocument" class="party-upload space-y-4"><flux:input type="file" wire:model="upload" label="اسحب الملف هنا أو اختره من جهازك" accept=".pdf,.png,.jpg,.jpeg" required /><p class="text-xs leading-6">PDF، JPG، PNG · الحد الأقصى 10 ميجابايت. المستندات خاصة وتتطلب صلاحية للتحميل.</p><flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="upload,addDocument">إضافة مستند</flux:button><span wire:loading wire:target="upload" class="text-xs">جارٍ الرفع…</span></form>@else<p class="party-unavailable">إضافة المستندات تتطلب صلاحية مستقلة.</p>@endif</x-erp.section-card></div>

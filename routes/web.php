@@ -116,6 +116,7 @@ use App\Modules\WorkshopRepairs\Application\WorkshopDocuments;
 use App\Modules\WorkshopRepairs\Presentation\IntakePage;
 use App\Modules\WorkshopRepairs\Presentation\JobPage;
 use App\Modules\WorkshopRepairs\Presentation\RepairDocumentController;
+use App\Modules\WorkshopRepairs\Presentation\TemporaryOutsPage;
 use App\Modules\WorkshopRepairs\Presentation\WorkshopExportController;
 use App\Modules\WorkshopRepairs\Presentation\WorkshopsPage;
 use Illuminate\Support\Facades\Route;
@@ -285,6 +286,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('workshops/'.$screen, WorkshopsPage::class)->defaults('screen', $screen)->name('workshops.'.$screen);
     }
     Route::get('workshops/intakes/create', IntakePage::class)->name('workshops.intakes.create');
+    Route::get('workshops/temporary-outs', TemporaryOutsPage::class)->name('workshops.temporary-outs');
     Route::get('workshops/exports/{format}', WorkshopExportController::class)->whereIn('format', ['xlsx', 'pdf'])->name('workshops.exports');
     Route::get('workshops/intakes/{intake}', IntakePage::class)->whereNumber('intake')->name('workshops.intakes.show');
     Route::get('workshops/jobs/{job}', JobPage::class)->whereNumber('job')->name('workshops.jobs.show');

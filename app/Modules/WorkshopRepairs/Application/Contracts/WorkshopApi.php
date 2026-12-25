@@ -29,4 +29,10 @@ interface WorkshopApi
     public function validateDepositTarget(int $actor, int $job, int $branch, int $customer): void;
 
     public function projectJobs(int $actor, int $project, int $branch): array;
+
+    /** @return list<array<string,mixed>> Operational custody/replacement/rental records (never AR debt). */
+    public function customerTemporaryOuts(int $actor, int $customerId): array;
+
+    /** @return list<array<string,mixed>> Temporary replacements linked to a workshop job. */
+    public function jobTemporaryOuts(int $actor, int $jobId): array;
 }

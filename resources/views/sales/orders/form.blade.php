@@ -136,10 +136,24 @@
                             </div>
 
                             <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                @php($selectedSoProduct = !empty($line['product_id']) ? collect($products)->firstWhere('id', (int) $line['product_id']) : null)
+                                @php($soKaOptions = array_values(array_filter((array) ($selectedSoProduct['breaking_capacities'] ?? []))))
                                 <flux:input wire:model="lines.{{ $index }}.spec_model" label="الطرازات / الموديل" placeholder="مثال: MCCB-3P-100A" maxlength="200" />
                                 <flux:input wire:model="lines.{{ $index }}.spec_type" label="النوع / الأقطاب" placeholder="مثال: ثلاثي 3P / هوائي / حراري" maxlength="200" />
                                 <flux:input wire:model="lines.{{ $index }}.spec_ampere" label="الأمبير" placeholder="مثال: 100 A" maxlength="120" />
-                                <flux:input wire:model="lines.{{ $index }}.spec_kilo" label="أمر الكيلو (kA / kW)" placeholder="مثال: 36 kA أو 15 kW" maxlength="120" />
+                                @if($soKaOptions !== [])
+                                    <div>
+                                        <flux:select wire:model.live="lines.{{ $index }}.breaking_capacity" label="سعة القطع (kA) *" required>
+                                            <option value="">اختر سعة القطع</option>
+                                            @foreach($soKaOptions as $kaOpt)
+                                                <option value="{{ $kaOpt }}">{{ $kaOpt }}</option>
+                                            @endforeach
+                                        </flux:select>
+                                        <flux:error name="lines.{{ $index }}.breaking_capacity" />
+                                    </div>
+                                @else
+                                    <flux:input wire:model="lines.{{ $index }}.spec_kilo" label="القدرة (kW) / ملاحظة فنية" placeholder="مثال: 15 kW" maxlength="120" />
+                                @endif
                             </div>
                         </div>
 

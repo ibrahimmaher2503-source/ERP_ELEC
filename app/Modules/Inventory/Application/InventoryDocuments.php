@@ -47,6 +47,7 @@ final class InventoryDocuments
                 'issue_purpose' => ['nullable', Rule::in(array_keys(self::ISSUE_PURPOSES))],
                 'reason' => ['required', 'string', 'max:2000', 'not_regex:/\x00/'], 'lines' => ['required', 'array', 'min:1', 'max:100'],
                 'lines.*.product_id' => ['required', 'integer', 'distinct', 'min:1'], 'lines.*.quantity' => ['required', 'string'], 'lines.*.serials' => ['sometimes'],
+                'lines.*.breaking_capacity' => ['nullable', 'string', 'max:60'],
                 'lines.*.unit_cost' => ['nullable', 'string'], 'lines.*.cost_reference' => ['nullable', 'string', 'max:500', 'not_regex:/\x00/'],
             ])->validate();
             $warehouse = (int) $d['warehouse_id'];
@@ -121,7 +122,8 @@ final class InventoryDocuments
                     $serials = [];
                 }
                 $recorded = $kind === 'count' ? ($originalLines->get($p['id'])?->recorded ?? DB::table('inventory_balances')->where('warehouse_id', $warehouse)->where('product_id', $p['id'])->value('on_hand') ?? '0') : null;
-                $lines[] = ['product_id' => $p['id'], 'sku' => $p['sku'], 'product_name' => $p['name'], 'base_unit_id' => $p['base_unit_id'], 'unit_name' => $p['unit_name'], 'quantity' => $quantity, 'recorded' => $recorded, 'unit_cost' => $unitCost, 'cost_reference' => $costReference, 'serials' => json_encode($serials, JSON_THROW_ON_ERROR)];
+                $breakingCapacity = app(ProductsApi::class)->validateBreakingCapacity($p, $line['breaking_capacity'] ?? null, 'lines');
+                $lines[] = ['product_id' => $p['id'], 'sku' => $p['sku'], 'product_name' => $p['name'], 'breaking_capacity' => $breakingCapacity, 'base_unit_id' => $p['base_unit_id'], 'unit_name' => $p['unit_name'], 'quantity' => $quantity, 'recorded' => $recorded, 'unit_cost' => $unitCost, 'cost_reference' => $costReference, 'serials' => json_encode($serials, JSON_THROW_ON_ERROR)];
             }
             $row = ['creation_key' => $d['creation_key'], 'kind' => $kind, 'issue_purpose' => $issuePurpose, 'warehouse_id' => $warehouse, 'destination_id' => $destination, 'reason' => $d['reason'], 'version' => ($before->version ?? 0) + 1, 'updated_at' => now()];
             if ($kind === 'count') {

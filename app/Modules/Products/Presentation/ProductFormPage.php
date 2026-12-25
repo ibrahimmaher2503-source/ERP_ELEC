@@ -2,6 +2,7 @@
 
 namespace App\Modules\Products\Presentation;
 
+use App\Modules\Products\Application\Contracts\ProductsApi;
 use App\Modules\Products\Application\ProductAccess;
 use App\Modules\Products\Application\ProductActions;
 use App\Modules\Products\Application\ProductMediaActions;
@@ -29,6 +30,10 @@ class ProductFormPage extends Component
 
     public array $quickSpecs = ['type' => '', 'ampere' => '', 'kilo' => ''];
 
+    public array $breakingCapacities = [];
+
+    public string $newBreakingCapacity = '';
+
     public array $conversions = [];
 
     public array $specifications = [];
@@ -55,6 +60,7 @@ class ProductFormPage extends Component
                 $this->form[$key] = $record->$key ?? '';
             }
             $this->specifications = $record->getAttribute('attributes') ?? [];
+            $this->breakingCapacities = array_values(array_filter((array) ($record->breaking_capacities ?? [])));
             $this->conversions = $record->conversions->map(fn ($row) => ['unit_id' => $row->unit_id, 'factor' => $row->factor])->all();
             $this->hydrateQuickSpecsFromAttributes();
         } else {
@@ -211,11 +217,45 @@ class ProductFormPage extends Component
         app(ProductMediaActions::class)->remove(auth()->id(), $id);
     }
 
+    public function addBreakingCapacity(): void
+    {
+        $raw = trim($this->newBreakingCapacity);
+        if ($raw === '') {
+            return;
+        }
+        $normalized = app(ProductsApi::class)
+            ->normalizeBreakingCapacities(array_merge($this->breakingCapacities, [$raw]));
+        $this->breakingCapacities = $normalized;
+        $this->newBreakingCapacity = '';
+    }
+
+    public function togglePresetBreakingCapacity(string $value): void
+    {
+        $value = trim($value);
+        if (in_array($value, $this->breakingCapacities, true)) {
+            $this->breakingCapacities = array_values(array_filter($this->breakingCapacities, fn ($v) => $v !== $value));
+
+            return;
+        }
+        $this->breakingCapacities = app(ProductsApi::class)
+            ->normalizeBreakingCapacities(array_merge($this->breakingCapacities, [$value]));
+    }
+
+    public function removeBreakingCapacity(int $index): void
+    {
+        unset($this->breakingCapacities[$index]);
+        $this->breakingCapacities = array_values($this->breakingCapacities);
+    }
+
     public function save()
     {
         $this->syncQuickSpecsToAttributes();
         $access = app(ProductAccess::class);
         $input = $this->form;
+        if (trim($this->newBreakingCapacity) !== '') {
+            $this->addBreakingCapacity();
+        }
+        $input['breaking_capacities'] = array_values($this->breakingCapacities);
         if (! $access->allows(auth()->id(), 'M02.notes_update') || ! $access->allows(auth()->id(), 'M02.notes_view')) {
             unset($input['internal_notes']);
         }

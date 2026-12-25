@@ -305,6 +305,7 @@ final class WorkshopActions
 
     public function assign(int $actor, int $job, int $version, int $workshop, int $technician, string $reason): void
     {
+        $reason = trim($reason);
         Validator::make(compact('reason'), ['reason' => 'required|string|min:5|max:2000'])->validate();
         DB::transaction(function () use ($actor, $job, $version, $workshop, $technician, $reason) {
             $w = $this->work($actor, $job, 'assign', $version);
@@ -322,7 +323,13 @@ final class WorkshopActions
 
     public function diagnose(int $actor, int $job, int $version, array $input): void
     {
-        $d = Validator::make($input, ['required_tests' => 'required|array|min:1|max:50', 'required_tests.*.name' => 'required|string|max:200|distinct', 'required_tests.*.required' => 'required|boolean', 'fault_classification' => 'nullable|string|max:200', 'diagnosis' => 'required|string|min:5|max:10000', 'planned_work' => 'required|string|min:5|max:10000', 'estimated_minutes' => 'nullable|integer|min:1', 'estimated_completion' => 'nullable|date'])->validate();
+        $d = Validator::make($input, ['required_tests' => 'required|array|min:1|max:50', 'required_tests.*.name' => 'required|string|max:200|distinct', 'required_tests.*.required' => 'required|boolean', 'fault_classification' => 'nullable|string|max:200', 'diagnosis' => 'required|string|min:5|max:10000', 'planned_work' => 'required|string|min:5|max:10000', 'estimated_days' => 'nullable|numeric|min:0.25|max:3650', 'estimated_minutes' => 'nullable|integer|min:1', 'estimated_completion' => 'nullable|date'])->validate();
+        if (array_key_exists('estimated_days', $d) && $d['estimated_days'] !== null && $d['estimated_days'] !== '') {
+            $d['estimated_days'] = number_format((float) $d['estimated_days'], 2, '.', '');
+            $d['estimated_minutes'] = (int) round((float) $d['estimated_days'] * 1440);
+        } elseif (! empty($d['estimated_minutes'])) {
+            $d['estimated_days'] = number_format(((int) $d['estimated_minutes']) / 1440, 2, '.', '');
+        }
         DB::transaction(function () use ($actor, $job, $version, $d) {
             $w = $this->work($actor, $job, 'execute', $version);
             $this->project($actor, $w);

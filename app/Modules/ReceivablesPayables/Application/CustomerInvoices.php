@@ -128,6 +128,7 @@ final class CustomerInvoices
                 DB::table('rp_customer_invoice_lines')->insert([
                     'invoice_id' => $id, 'sales_order_line_id' => $sourceLine['order_line_id'],
                     'delivery_line_id' => $input['delivery_line_id'], 'product_id' => $sourceLine['product_id'], 'description' => $sourceLine['description'],
+                    'breaking_capacity' => $sourceLine['breaking_capacity'] ?? null,
                     'quantity' => $input['quantity'], 'net_amount' => $lineNet, 'tax_amount' => $lineTax, 'total_amount' => bcadd($lineNet, $lineTax, 2),
                     'tax_rule_id' => $lineTaxRuleId, 'tax_snapshot' => json_encode($lineSnapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                 ]);
@@ -206,7 +207,7 @@ final class CustomerInvoices
             $document = app(OfficialDocuments::class)->issue($actor, 'customer_invoice', (string) $id, 1, $row->invoice_date,
                 ['title' => 'فاتورة عميل', 'fields' => $fields, 'columns' => ['البيان', 'الصافي', 'الضريبة', 'الإجمالي'],
                     'rows' => DB::table('rp_customer_invoice_lines')->where('invoice_id', $id)->orderBy('id')->get()
-                        ->map(fn ($line) => [$line->description, $line->net_amount, $line->tax_amount, $line->total_amount])->all(),
+                        ->map(fn ($line) => [$line->description.(! empty($line->breaking_capacity) ? ' (سعة القطع: '.$line->breaking_capacity.')' : ''), $line->net_amount, $line->tax_amount, $line->total_amount])->all(),
                     'totals' => ['الصافي' => $row->net_amount, 'الضريبة' => $row->tax_amount, 'الإجمالي' => $row->total_amount]]);
             DB::table('rp_open_items')->insert(['branch_id' => $row->branch_id, 'party_type' => 'customer', 'party_id' => $row->customer_id,
                 'source_type' => 'customer_invoice', 'source_id' => $id, 'source_number' => $document['number'], 'document_date' => $row->invoice_date,
