@@ -2,8 +2,9 @@
     use App\Modules\Sales\Presentation\SalesOrderDisplay as D;
     $screenTitles = ['overview' => 'تفاصيل أمر البيع', 'review' => 'المراجعة والاعتماد', 'amendment' => 'تعديل أمر البيع', 'delivery' => 'التخصيص والتسليم', 'invoices' => 'الفواتير', 'closure' => 'الإغلاق والمرتجعات'];
     $latestReview = $record->reviews->first();
-    $amountsData = $record->calculation ?? [];
+    $amountsData = $amounts ?? ($record->calculation ?? []);
     $isOfficial = (bool) ($amountsData['official'] ?? false);
+    $hasPreview = ! $isOfficial && isset($amountsData['preview_tax'], $amountsData['preview_total']);
     $activeStep = D::stepIndex($record->status, $progress);
     $steps = ['إنشاء مسودة', 'مراجعة مستقلة', 'اعتماد وحجز', 'التسليم', 'الفوترة'];
     $needsException = $record->source_type === 'direct' && $record->status === 'pending_approval' && $commercialReview['exceptions'] !== [] && ! $exceptionDecision;
@@ -145,10 +146,14 @@
             <div class="mt-1">@include('sales.orders.partials.workflow-statuses', ['record' => $record, 'progress' => $progress, 'compact' => true])</div>
         </div>
         <div>
-            <span>{{ $isOfficial ? 'الإجمالي الرسمي شامل الضريبة' : 'الصافي قبل الضرائب' }}</span>
-            <strong class="text-base tabular-nums"><bdi>{{ D::money($isOfficial ? ($amountsData['total'] ?? null) : ($amountsData['net'] ?? null)) }} ج.م</bdi></strong>
+            <span>{{ $isOfficial ? 'الإجمالي الرسمي شامل الضريبة' : ($hasPreview ? 'الإجمالي المقدر شامل الضريبة' : 'الصافي قبل الضرائب') }}</span>
+            <strong class="text-base tabular-nums"><bdi>{{ D::money($isOfficial ? ($amountsData['total'] ?? null) : ($hasPreview ? ($amountsData['preview_total'] ?? null) : ($amountsData['net'] ?? null))) }} ج.م</bdi></strong>
             @if($isOfficial && ($amountsData['tax'] ?? null) !== null)
                 <small>الضريبة: <bdi>{{ D::money($amountsData['tax']) }} ج.م</bdi></small>
+            @elseif($hasPreview)
+                <small>الصافي: <bdi>{{ D::money($amountsData['net'] ?? null) }} ج.م</bdi> · الضريبة المقدرة: <bdi>{{ D::money($amountsData['preview_tax']) }} ج.م</bdi></small>
+            @elseif(($amountsData['tax_status'] ?? null) === 'rule_unavailable')
+                <small class="text-amber-700">الضريبة بانتظار قاعدة ضريبية سارية</small>
             @endif
         </div>
     </section>

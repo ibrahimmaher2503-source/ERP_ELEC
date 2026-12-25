@@ -2,11 +2,11 @@
 
 namespace App\Modules\Sales\Presentation;
 
-use App\Modules\Accounting\Domain\FinancialDecimal;
 use App\Modules\Products\Application\Contracts\GetProductRequest;
 use App\Modules\Products\Application\Contracts\ProductsApi;
 use App\Modules\Sales\Application\Contracts\QuotationPricing;
 use App\Modules\Sales\Application\DraftAmounts;
+use App\Modules\Sales\Application\DraftTaxPreview;
 use App\Modules\Sales\Application\QuotationAccess;
 use App\Modules\Sales\Application\QuotationActions;
 use App\Modules\Sales\Application\QuotationCatalog;
@@ -228,16 +228,12 @@ class QuotationFormPage extends Component
             }
         }
         try {
-            $amounts = app(DraftAmounts::class)->calculate($this->lines, $this->form['discount_mode'], $this->form['discount_value']);
+            $amounts = DraftTaxPreview::enrich(
+                app(DraftAmounts::class)->calculate($this->lines, $this->form['discount_mode'], $this->form['discount_value']),
+                (string) ($this->form['tax_treatment'] ?? 'vat_14'),
+                $this->form['quotation_date'] ?? null
+            );
             $amountErrors = [];
-            $taxChoice = (string) ($this->form['tax_treatment'] ?? 'vat_14');
-            if ($amounts['net'] !== null && in_array($taxChoice, ['vat_14', 'exempt_0'], true)) {
-                $roundedNet = FinancialDecimal::round($amounts['net']);
-                $previewTax = $taxChoice === 'exempt_0' ? '0.00' : FinancialDecimal::round(bcmul($amounts['net'], '0.14', 10));
-                $amounts['tax'] = $previewTax;
-                $amounts['total'] = bcadd($roundedNet, $previewTax, 2);
-                $amounts['preview'] = true;
-            }
         } catch (ValidationException $e) {
             $amounts = ['lines' => [], 'gross' => null, 'line_discounts' => null, 'quotation_discount' => null, 'net' => null, 'tax' => null, 'total' => null];
             $amountErrors = $e->validator->errors()->all();

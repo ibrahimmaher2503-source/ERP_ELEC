@@ -7,7 +7,9 @@ final class InventoryDisplay
 {
     public const OPERATIONS = [
         'financial_opening' => 'افتتاح مالي', 'purchase_receipt' => 'استلام مشتريات', 'opening_post' => 'رصيد افتتاحي تاريخي',
-        'issue_post' => 'صرف', 'adjustment_post' => 'تسوية', 'transfer_dispatch' => 'إرسال تحويل', 'transfer_receive' => 'استلام تحويل',
+        'issue_post' => 'صرف', 'replacement_issue' => 'صرف بديل', 'rental_issue' => 'صرف إيجار',
+        'replacement_return' => 'إرجاع بديل', 'rental_return' => 'إرجاع إيجار',
+        'adjustment_post' => 'تسوية', 'transfer_dispatch' => 'إرسال تحويل', 'transfer_receive' => 'استلام تحويل',
         'correction' => 'تصحيح مصدر', 'reservation_issue' => 'صرف حجز', 'project_issue' => 'صرف مشروع',
         'maintenance_issue' => 'صرف صيانة', 'workshop_issue' => 'صرف ورشة',
         'sales_return' => 'مرتجع بيع', 'supplier_return' => 'مرتجع مشتريات', 'workshop_return' => 'مرتجع ورشة',

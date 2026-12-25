@@ -63,10 +63,12 @@ class PermissionAccess
         });
     }
 
-    /** Owner decision (2026-11-15): an active Administrator automatically covers every branch and warehouse. */
+    /** Owner decision (2026-11-15): an active, verified Administrator automatically covers every branch and warehouse. */
     private function isAutoScopedAdministrator(int $id): bool
     {
-        return $this->authority($id)['administrator'] && (bool) $this->actor($id)?->active;
+        $actor = $this->actor($id);
+
+        return $this->authority($id)['administrator'] && (bool) $actor?->active && $actor?->email_verified_at !== null;
     }
 
     public function scopedBranches(int $id): array

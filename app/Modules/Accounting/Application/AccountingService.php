@@ -17,6 +17,23 @@ final class AccountingService implements AccountingApi
         return app(AccountingAccess::class)->activated();
     }
 
+    public function activationStatus(): array
+    {
+        $setup = DB::table('accounting_activation')->where('id', 1)->first(['activated_at', 'go_live_date']);
+        $customerAdvanceMapped = DB::table('accounting_account_mappings')->where('purpose', 'customer_advance')->exists();
+
+        return [
+            'activated' => (bool) ($setup && $setup->activated_at !== null && $setup->go_live_date !== null),
+            'go_live_date' => $setup?->go_live_date ? (string) $setup->go_live_date : null,
+            'customer_advance_mapped' => $customerAdvanceMapped,
+        ];
+    }
+
+    public function saleTaxStatus(string $date, ?int $productId = null): array
+    {
+        return app(TaxCalculator::class)->saleTaxStatus($date, $productId);
+    }
+
     public function executiveSummary(int $actor, ?int $branch, string $from, string $to): array
     {
         $rows = app(FinancialReports::class)->statement($actor, 'income', $branch, $from, $to)['rows'];

@@ -15,6 +15,8 @@ final class InventoryDocuments
 {
     public const KINDS = ['opening' => 'أرصدة افتتاحية', 'receipt' => 'استلام مخزون', 'issue' => 'صرف مخزون', 'transfer' => 'تحويل مستودعات', 'adjustment' => 'تسوية مخزون', 'count' => 'جرد المخزون'];
 
+    public const ISSUE_PURPOSES = ['standard' => 'صرف عادي', 'replacement' => 'صرف بديل مؤقت', 'rental' => 'صرف إيجار معدة'];
+
     public function permission(string $kind, string $action): string
     {
         abort_unless(isset(self::KINDS[$kind]), 404);
@@ -42,12 +44,14 @@ final class InventoryDocuments
             $d = Validator::make($data, [
                 'creation_key' => ['required', 'uuid'], 'warehouse_id' => ['required', 'integer', 'min:1'],
                 'destination_id' => [Rule::requiredIf($kind === 'transfer'), 'nullable', 'integer', 'different:warehouse_id'],
+                'issue_purpose' => ['nullable', Rule::in(array_keys(self::ISSUE_PURPOSES))],
                 'reason' => ['required', 'string', 'max:2000', 'not_regex:/\x00/'], 'lines' => ['required', 'array', 'min:1', 'max:100'],
                 'lines.*.product_id' => ['required', 'integer', 'distinct', 'min:1'], 'lines.*.quantity' => ['required', 'string'], 'lines.*.serials' => ['sometimes'],
                 'lines.*.unit_cost' => ['nullable', 'string'], 'lines.*.cost_reference' => ['nullable', 'string', 'max:500', 'not_regex:/\x00/'],
             ])->validate();
             $warehouse = (int) $d['warehouse_id'];
             $destination = empty($d['destination_id']) ? null : (int) $d['destination_id'];
+            $issuePurpose = $kind === 'issue' ? (($d['issue_purpose'] ?? '') !== '' ? (string) $d['issue_purpose'] : 'standard') : 'standard';
             if ($kind !== 'transfer' && $destination !== null) {
                 InventoryActions::fail('المستودع المستقبل مخصص للتحويلات.');
             }
@@ -64,7 +68,7 @@ final class InventoryDocuments
                 $stored = DB::table('inventory_document_lines')->where('document_id', $existing->id)->orderBy('product_id')->get()->map(fn ($l) => [(int) $l->product_id, bcadd($l->quantity, '0', 8), json_decode($l->serials, true)])->all();
                 $incoming = array_map(fn ($l) => [(int) $l['product_id'], app(InventoryLedger::class)->quantity($l['quantity'], $kind === 'adjustment', $kind === 'count'), $this->serialValues($l['serials'] ?? [])], $d['lines']);
                 usort($incoming, fn ($a, $b) => $a[0] <=> $b[0]);
-                if ($stored !== $incoming || $existing->reason !== $d['reason'] || $existing->destination_id !== $destination) {
+                if ($stored !== $incoming || $existing->reason !== $d['reason'] || $existing->destination_id !== $destination || ($existing->issue_purpose ?? 'standard') !== $issuePurpose) {
                     InventoryActions::fail('مرجع إنشاء المستند مستخدم لمحتوى مختلف.');
                 }
                 foreach ($d['lines'] as $input) {
@@ -119,7 +123,7 @@ final class InventoryDocuments
                 $recorded = $kind === 'count' ? ($originalLines->get($p['id'])?->recorded ?? DB::table('inventory_balances')->where('warehouse_id', $warehouse)->where('product_id', $p['id'])->value('on_hand') ?? '0') : null;
                 $lines[] = ['product_id' => $p['id'], 'sku' => $p['sku'], 'product_name' => $p['name'], 'base_unit_id' => $p['base_unit_id'], 'unit_name' => $p['unit_name'], 'quantity' => $quantity, 'recorded' => $recorded, 'unit_cost' => $unitCost, 'cost_reference' => $costReference, 'serials' => json_encode($serials, JSON_THROW_ON_ERROR)];
             }
-            $row = ['creation_key' => $d['creation_key'], 'kind' => $kind, 'warehouse_id' => $warehouse, 'destination_id' => $destination, 'reason' => $d['reason'], 'version' => ($before->version ?? 0) + 1, 'updated_at' => now()];
+            $row = ['creation_key' => $d['creation_key'], 'kind' => $kind, 'issue_purpose' => $issuePurpose, 'warehouse_id' => $warehouse, 'destination_id' => $destination, 'reason' => $d['reason'], 'version' => ($before->version ?? 0) + 1, 'updated_at' => now()];
             if ($kind === 'count') {
                 $row['cutoff'] = $before?->cutoff ?? $this->cutoff($warehouse);
             }
@@ -247,7 +251,12 @@ final class InventoryDocuments
                     }
                     $delta = ($doc->kind === 'issue' || $action === 'dispatch') ? bcsub('0', $line->quantity, 8) : $line->quantity;
                     $wid = $action === 'receive' ? $doc->destination_id : $doc->warehouse_id;
-                    app(InventoryLedger::class)->post($actor, $wid, (array) $line, $delta, $doc->kind.'_'.$action, 'Inventory', (string) $id, (string) $line->id, 'document:'.$id.':'.$action.':'.$line->id, $id);
+                    $operation = match ($doc->kind === 'issue' && $action === 'post' ? ($doc->issue_purpose ?? 'standard') : null) {
+                        'replacement' => 'replacement_issue',
+                        'rental' => 'rental_issue',
+                        default => $doc->kind.'_'.$action,
+                    };
+                    app(InventoryLedger::class)->post($actor, $wid, (array) $line, $delta, $operation, 'Inventory', (string) $id, (string) $line->id, 'document:'.$id.':'.$action.':'.$line->id, $id);
                 }
                 $update['posted_at'] = now();
             }

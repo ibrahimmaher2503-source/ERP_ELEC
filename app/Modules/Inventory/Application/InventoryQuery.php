@@ -24,6 +24,7 @@ final class InventoryQuery
         if ($table === 'inventory_movements') {
             if (in_array($filters['operation'] ?? '', [
                 'financial_opening', 'purchase_receipt', 'opening_post', 'issue_post', 'adjustment_post',
+                'replacement_issue', 'rental_issue', 'replacement_return', 'rental_return',
                 'transfer_dispatch', 'transfer_receive', 'reservation_issue', 'correction',
                 'project_issue', 'maintenance_issue', 'workshop_issue',
                 'sales_return', 'supplier_return', 'workshop_return', 'maintenance_return',

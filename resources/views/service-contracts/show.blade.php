@@ -19,7 +19,12 @@
         <flux:input field:class="erp-field-wide" label="عنوان العقد" wire:model="form.title" required maxlength="200" />
         <flux:select label="الفرع" wire:model.live="form.branch_id" :disabled="(bool)$c" required><option value="">اختر الفرع</option>@foreach($branches as $b)<option value="{{ $b['id'] }}">{{ $b['name'] }}</option>@endforeach</flux:select>
         <flux:select field:class="erp-field-wide" label="العميل" wire:model.live="form.customer_id" search-model="customerSearch" :disabled="(bool)$c" required><option value="">اختر العميل</option>@foreach($customers as $customer)<option value="{{ $customer->id }}">{{ $customer->code }} · {{ $customer->name }}</option>@endforeach</flux:select>
-        <flux:select label="الموظف المسؤول" description="اختر الفرع أولًا لعرض موظفيه." wire:model="form.responsible_employee_id" search-model="employeeSearch" :disabled="!$form['branch_id']" required><option value="">اختر الموظف</option>@foreach($employees as $e)<option value="{{ $e['id'] }}">{{ $e['code'] }} · {{ $e['name'] }}</option>@endforeach</flux:select>
+        <div>
+            <flux:select label="الموظف المسؤول" description="اختر الفرع أولًا لعرض موظفيه." wire:model="form.responsible_employee_id" search-model="employeeSearch" :disabled="!$form['branch_id']" required><option value="">اختر الموظف</option>@foreach($employees as $e)<option value="{{ $e['id'] }}">{{ $e['code'] }} · {{ $e['name'] }}</option>@endforeach</flux:select>
+            @if($form['branch_id'] && empty($employees))
+                <p class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">لا يوجد موظفون نشطون مسجّلون في هذا الفرع حاليًا؛ يلزم إضافة موظف نشط للفرع قبل حفظ العقد. @if(\Illuminate\Support\Facades\Route::has('organization.employees'))<a href="{{ route('organization.employees') }}" wire:navigate class="font-semibold underline">فتح سجل الموظفين</a>@endif</p>
+            @endif
+        </div>
     </div></x-erp.section-card>
     <x-erp.section-card title="الفترة والقيمة والفوترة" icon="banknotes"><div class="erp-form-grid">
         <flux:input type="date" label="بداية التغطية" wire:model="form.starts_on" required /><flux:input type="date" label="نهاية التغطية" wire:model="form.ends_on" required />

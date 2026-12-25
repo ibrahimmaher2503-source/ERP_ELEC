@@ -42,11 +42,21 @@
         </div>
 
         @if($commercialReview['blockers'])
-            <ul class="mt-4 list-inside list-disc space-y-1 text-sm text-amber-900">
-                @foreach($commercialReview['blockers'] as $blocker)
-                    <li>{{ $blocker }}</li>
-                @endforeach
-            </ul>
+            <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+                <p class="mb-1 text-xs font-semibold text-amber-900">التسعير والسياسة التجارية</p>
+                <ul class="list-inside list-disc space-y-1 text-sm text-amber-900">
+                    @foreach($commercialReview['blockers'] as $blocker)
+                        <li>{{ $blocker }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @if(($amounts['tax_status'] ?? null) === 'rule_unavailable' && !empty($amounts['tax_reason']))
+            <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <p class="mb-1 text-xs font-semibold text-amber-900">الضريبة</p>
+                <p>{{ $amounts['tax_reason'] }}</p>
+            </div>
         @endif
 
         <flux:button class="mt-4" wire:click="operate('approve')" wire:loading.attr="disabled" variant="primary" icon="check">اعتماد أمر البيع وطلب الحجز</flux:button>

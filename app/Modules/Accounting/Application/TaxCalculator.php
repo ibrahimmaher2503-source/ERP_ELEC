@@ -160,6 +160,32 @@ final class TaxCalculator
             'lines' => $out, 'tax_totals' => $taxTotals, 'net' => $totalNet, 'tax' => $totalTax, 'total' => bcadd($totalNet, $totalTax, 2)];
     }
 
+    /** @return array{available: bool, count: int, rate: ?string, code: ?string, treatment: ?string, reason: ?string} */
+    public function saleTaxStatus(string $date, ?int $productId = null): array
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
+            return ['available' => false, 'count' => 0, 'rate' => null, 'code' => null, 'treatment' => null, 'reason' => 'تاريخ المستند غير صالح للتحقق من القواعد الضريبية.'];
+        }
+        $applicable = $this->matchingRules('sale', $date, $productId);
+        $count = $applicable->count();
+        if ($count === 0) {
+            return ['available' => false, 'count' => 0, 'rate' => null, 'code' => null, 'treatment' => null, 'reason' => 'لا توجد قاعدة ضريبية سارية لتاريخ المستند ('.$date.')؛ أضف قاعدة في إعداد التفعيل المالي أو اختر معاملة ضريبية واضحة للمستند (14% أو بدون ضريبة).'];
+        }
+        if ($count > 1) {
+            return ['available' => false, 'count' => $count, 'rate' => null, 'code' => null, 'treatment' => null, 'reason' => 'توجد أكثر من قاعدة ضريبية سارية لتاريخ المستند ('.$date.')؛ راجع القواعد الضريبية في إعداد التفعيل المالي لتحديد قاعدة واحدة فقط.'];
+        }
+        $rule = $applicable->first();
+
+        return [
+            'available' => true,
+            'count' => 1,
+            'rate' => (string) $rule->rate,
+            'code' => (string) $rule->code,
+            'treatment' => (string) $rule->treatment,
+            'reason' => null,
+        ];
+    }
+
     private function matchingRules(string $transaction, string $date, ?int $productId)
     {
         $rules = DB::table('accounting_tax_rules as r')->leftJoin('accounting_tax_rule_endings as e', 'e.rule_id', '=', 'r.id')

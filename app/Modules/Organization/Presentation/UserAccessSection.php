@@ -129,11 +129,12 @@ class UserAccessSection extends Component
         $branches = DB::table('branches')->orderBy('name')->get(['id', 'name', 'active']);
         $roleIds = DB::table('user_roles')->where('user_id', $this->user)->pluck('role_id');
         $roles = DB::table('roles')->whereIn('id', $roleIds)->get();
-        $isAutoScopedAdmin = $target->active && $roles->contains('code', 'Administrator');
+        $isAutoScopedAdmin = $target->active && $target->email_verified_at !== null && $roles->contains('code', 'Administrator');
         $warehouses = $this->historyOnly ? collect() : collect(app(InventoryApi::class)->warehouseDirectory(Auth::id()));
         $warehouseNames = $warehouses->pluck('name', 'id');
         $warehouseScopeMap = $this->historyOnly ? [] : $access->warehouseScopeMap($target->id);
         $effective = [];
+        $pendingScopePermissions = [];
         $warehouseScopes = $this->historyOnly ? collect() : DB::table('user_warehouse_scopes')->where('user_id', $target->id)->get();
         $missingWarehouseScopeWarning = false;
         $directWarehouseCodes = $this->historyOnly ? [] : DB::table('access_grants')->where('user_id', $target->id)->pluck('permission_code')->all();
@@ -141,8 +142,9 @@ class UserAccessSection extends Component
             if ($code === 'M01.security_admin' && ! $target->email_verified_at) {
                 continue;
             }
+            $hasRoleCap = $access->roleCapability($target->id, $code);
             if ($scope === 'warehouse') {
-                if (! $isAutoScopedAdmin && $target->active && $warehouseScopes->isEmpty() && ($access->roleCapability($target->id, $code) || in_array($code, $directWarehouseCodes, true))) {
+                if (! $isAutoScopedAdmin && $target->active && $warehouseScopes->isEmpty() && ($hasRoleCap || in_array($code, $directWarehouseCodes, true))) {
                     $missingWarehouseScopeWarning = true;
                 }
                 $warehouseLabels = [];
@@ -156,6 +158,8 @@ class UserAccessSection extends Component
                         $warehouseLabels = ['كل المستودعات تلقائيًا (مدير النظام · '.count($warehouseLabels).')'];
                     }
                     $effective[] = ['label' => $label, 'scope' => 'branch', 'branches' => $warehouseLabels];
+                } elseif ($hasRoleCap || in_array($code, $directWarehouseCodes, true)) {
+                    $pendingScopePermissions[] = ['label' => $label, 'reason' => ! $target->active ? 'الحساب غير نشط' : (! $target->email_verified_at ? 'البريد غير مؤكد' : 'ينتظر نطاق فرع ومستودع')];
                 }
 
                 continue;
@@ -163,6 +167,8 @@ class UserAccessSection extends Component
             $ids = $scope === 'branch' ? $access->branchIds($target, $code) : [];
             if (($scope === 'company' && $access->allows($target, $code)) || $ids !== []) {
                 $effective[] = ['label' => $label, 'scope' => $scope, 'branches' => $branches->whereIn('id', $ids)->pluck('name')->all()];
+            } elseif ($hasRoleCap) {
+                $pendingScopePermissions[] = ['label' => $label, 'reason' => ! $target->active ? 'الحساب غير نشط' : ($scope === 'branch' ? 'ينتظر نطاق فرع' : 'ينتظر تأكيد البريد')];
             }
         }
 
@@ -176,7 +182,7 @@ class UserAccessSection extends Component
             'branches' => $branches,
             'scopes' => $this->historyOnly ? collect() : DB::table('user_branch_scopes as s')->join('branches as b', 'b.id', '=', 's.branch_id')->where('s.user_id', $this->user)->get(['b.id', 'b.name', 'b.active']),
             'directGrants' => $this->historyOnly ? collect() : DB::table('access_grants as g')->leftJoin('permission_catalog as p', 'p.code', '=', 'g.permission_code')->leftJoin('branches as b', 'b.id', '=', 'g.branch_id')->where('g.user_id', $this->user)->get(['g.id', 'g.permission_code', 'p.label', 'b.name as branch_name']),
-            'effective' => $effective, 'targetActive' => $target->active, 'targetVerified' => (bool) $target->email_verified_at, 'self' => $this->user === Auth::id(),
+            'effective' => $effective, 'pendingScopePermissions' => $pendingScopePermissions, 'targetActive' => $target->active, 'targetVerified' => (bool) $target->email_verified_at, 'self' => $this->user === Auth::id(),
             'audits' => $this->historyOnly ? DB::table('access_audits')->leftJoin('users as audit_actor', 'audit_actor.id', '=', 'access_audits.actor_id')->where(function ($query) use ($roleIds) {
                 $query->where(function ($query) {
                     $query->where('subject_user_id', $this->user)->where('action', '<>', 'role.permissions_changed');

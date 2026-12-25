@@ -182,7 +182,14 @@ final class MaintenanceRequestPage extends Component
         }
 
         $linkedWorkOrder = $r ? $access->query($actor)->where('request_id', $r->id)->first(['id', 'number']) : null;
+        $users = $branch ? app(OrganizationApi::class)->projectAssignees($actor, $branch) : [];
+        $personIds = array_values(array_unique(array_filter([
+            $r?->responsible_id,
+            $r?->created_by,
+            ...array_column($users, 'id'),
+        ])));
+        $people = $personIds !== [] ? app(OrganizationApi::class)->userDisplayNames($actor, $personIds) : [];
 
-        return view('maintenance.request', compact('r', 'customers', 'context', 'access', 'products', 'planning', 'editing', 'linkedWorkOrder') + ['branches' => $access->branches($actor, $this->standalone ? 'standalone_create' : 'request_create'), 'users' => $branch ? app(OrganizationApi::class)->projectAssignees($actor, $branch) : [], 'projects' => $branch && $customer ? app(ProjectsApi::class)->maintenanceProjects($actor, $branch, $customer) : [], 'documents' => $r ? DB::table('maintenance_documents')->where('request_id', $r->id)->get() : collect()]);
+        return view('maintenance.request', compact('r', 'customers', 'context', 'access', 'products', 'planning', 'editing', 'linkedWorkOrder', 'users', 'people') + ['branches' => $access->branches($actor, $this->standalone ? 'standalone_create' : 'request_create'), 'projects' => $branch && $customer ? app(ProjectsApi::class)->maintenanceProjects($actor, $branch, $customer) : [], 'documents' => $r ? DB::table('maintenance_documents')->where('request_id', $r->id)->get() : collect()]);
     }
 }

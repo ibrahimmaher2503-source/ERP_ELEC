@@ -78,8 +78,8 @@
     <section role="tabpanel" id="user-details-panel-access" aria-labelledby="user-details-tab-access" tabindex="0" x-show="activeTab === 'access'" x-cloak class="space-y-5">
         <div class="scroll-mt-24">
             @if ($canManageSecurity)
-                @livewire(\App\Modules\Organization\Presentation\UserAccessSection::class, ['user' => $record->id, 'lazy' => true], key('user-access-'.$record->id))
-                @livewire(\App\Modules\Organization\Presentation\QuotationSelfApprovalSection::class, ['targetType'=>'user','targetId'=>$record->id, 'lazy' => true], key('quote-self-user-'.$record->id))
+                @livewire(\App\Modules\Organization\Presentation\UserAccessSection::class, ['user' => $record->id], key('user-access-'.$record->id))
+                @livewire(\App\Modules\Organization\Presentation\QuotationSelfApprovalSection::class, ['targetType'=>'user','targetId'=>$record->id], key('quote-self-user-'.$record->id))
             @else
                 <x-erp.section-card title="الأدوار ونطاقات الوصول">
                     @if ($allowedBranches->isNotEmpty())
@@ -101,7 +101,7 @@
     <section role="tabpanel" id="user-details-panel-history" aria-labelledby="user-details-tab-history" tabindex="0" x-show="activeTab === 'history'" x-cloak class="space-y-5">
         <div class="scroll-mt-24">
             @if ($canManageSecurity)
-                @livewire(\App\Modules\Organization\Presentation\UserAccessSection::class, ['user' => $record->id, 'historyOnly' => true, 'lazy' => true], key('user-permission-history-'.$record->id))
+                @livewire(\App\Modules\Organization\Presentation\UserAccessSection::class, ['user' => $record->id, 'historyOnly' => true], key('user-permission-history-'.$record->id))
             @else
                 <x-erp.section-card title="سجل تغييرات الصلاحيات">
                     <p class="text-sm text-slate-600">عرض سجل تغييرات الصلاحيات يحتاج تفويض إدارة الأمان.</p>

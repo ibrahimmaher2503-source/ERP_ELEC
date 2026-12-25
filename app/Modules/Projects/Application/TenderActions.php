@@ -10,6 +10,7 @@ use App\Modules\System\Application\RecordAudit;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 final class TenderActions
 {
@@ -74,10 +75,20 @@ final class TenderActions
             abort_if($value && ! preg_match('/(?:Z|[+-]\d{2}:\d{2})$/D', $value), 422, 'يلزم توقيت واضح مع فرق UTC.');
             $data[$key] = $value ? CarbonImmutable::parse($value)->utc()->toIso8601String() : null;
         }
-        foreach (['technical_at', 'financial_at', 'clarification_at', 'site_visit_at'] as $key) {
-            abort_if($data[$key] && $data[$key] > $data['final_at'], 422, 'الموعد يتجاوز الموعد النهائي.');
+        $deadlineLabels = [
+            'technical_at' => 'موعد العرض الفني',
+            'financial_at' => 'موعد العرض المالي',
+            'clarification_at' => 'موعد الاستفسارات',
+            'site_visit_at' => 'موعد الزيارة الميدانية',
+        ];
+        foreach ($deadlineLabels as $key => $label) {
+            if ($data[$key] && $data[$key] > $data['final_at']) {
+                throw ValidationException::withMessages(['deadlines.'.$key => $label.' يجب أن يكون قبل الموعد النهائي لتقديم العطاء أو مساويًا له.']);
+            }
         }
-        abort_if($data['opening_at'] && $data['opening_at'] < $data['final_at'], 422, 'فتح المظاريف قبل نهاية التقديم.');
+        if ($data['opening_at'] && $data['opening_at'] < $data['final_at']) {
+            throw ValidationException::withMessages(['deadlines.opening_at' => 'موعد فتح المظاريف يجب أن يكون في الموعد النهائي لتقديم العطاء أو بعده.']);
+        }
 
         return $data;
     }
@@ -95,7 +106,9 @@ final class TenderActions
         $d['external_reference'] = trim($d['external_reference']);
         $d['issuer'] = trim($d['issuer']);
         $d['deadlines'] = $this->dates($d['deadlines']);
-        abort_if(substr($d['deadlines']['final_at'], 0, 10) < $d['published_on'], 422);
+        if (substr($d['deadlines']['final_at'], 0, 10) < $d['published_on']) {
+            throw ValidationException::withMessages(['deadlines.final_at' => 'الموعد النهائي لتقديم العطاء يجب أن يكون في تاريخ النشر أو بعده (تاريخ النشر: '.$d['published_on'].').']);
+        }
 
         return DB::transaction(function () use ($actor, $id, $version, $key, $d) {
             $this->lock();

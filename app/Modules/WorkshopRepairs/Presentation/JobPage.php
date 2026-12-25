@@ -2,6 +2,7 @@
 
 namespace App\Modules\WorkshopRepairs\Presentation;
 
+use App\Modules\Accounting\Application\Contracts\AccountingApi;
 use App\Modules\Accounting\Domain\FinancialDecimal;
 use App\Modules\Inventory\Application\Contracts\InventoryApi;
 use App\Modules\Organization\Application\Contracts\AuthorizeRequest;
@@ -69,7 +70,13 @@ final class JobPage extends Component
 
     public string $estimateId = '';
 
-    public string $approvalEvidence = '';
+    public string $internalApprovalEvidence = '';
+
+    public string $customerDecisionEvidence = '';
+
+    public string $nonbillableEvidence = '';
+
+    public string $contractEvidence = '';
 
     public string $nonbillableKind = 'goodwill';
 
@@ -153,6 +160,7 @@ final class JobPage extends Component
 
     public function saveCustomerPart(): void
     {
+        $this->resetFeedback();
         $input = $this->customerPart;
         $input['source_id'] = $input['source_id'] ?: null;
         app(WorkshopParts::class)->customerPart(auth()->id(), $this->jobId, $this->version, $input);
@@ -192,10 +200,16 @@ final class JobPage extends Component
         $this->collection['date'] = $today;
     }
 
-    private function refreshVersion(): void
+    private function resetFeedback(): void
     {
+        $this->resetValidation();
+    }
+
+    private function refreshVersion(string $notice = 'تم حفظ العملية.'): void
+    {
+        $this->resetValidation();
         $this->version = DB::table('workshop_jobs')->where('id', $this->jobId)->value('version');
-        session()->flash('workshop_notice', 'تم حفظ العملية.');
+        session()->flash('workshop_notice', $notice);
     }
 
     private function local(string $time): string
@@ -212,12 +226,15 @@ final class JobPage extends Component
 
     public function assign(): void
     {
+        $this->resetFeedback();
         app(WorkshopActions::class)->assign(auth()->id(), $this->jobId, $this->version, (int) $this->workshopId, (int) $this->technicianId, $this->reason);
-        $this->refreshVersion();
+        $this->reason = '';
+        $this->refreshVersion('تم إسناد الفني وحفظ العملية بنجاح.');
     }
 
     public function diagnose(): void
     {
+        $this->resetFeedback();
         $d = $this->diagnosis;
         $d['estimated_minutes'] = $d['estimated_minutes'] ?: null;
         $d['estimated_completion'] = $d['estimated_completion'] ? $this->local($d['estimated_completion']) : null;
@@ -227,8 +244,11 @@ final class JobPage extends Component
 
     public function proposeEstimate(): void
     {
+        $this->resetFeedback();
         $this->estimate['billable_amount'] = $this->sellingNet() ?? '';
         $this->estimateId = (string) app(WorkshopEstimates::class)->propose(auth()->id(), $this->jobId, $this->version, $this->estimate);
+        $this->internalApprovalEvidence = '';
+        $this->customerDecisionEvidence = '';
         $this->refreshVersion();
     }
 
@@ -243,33 +263,51 @@ final class JobPage extends Component
         return bcsub(bcadd(bcadd($this->estimate['parts_selling'], $this->estimate['labor_selling'], 2), $this->estimate['other_selling'], 2), $this->estimate['discount_amount'], 2);
     }
 
+    public function updatedEstimateId(): void
+    {
+        $this->internalApprovalEvidence = '';
+        $this->customerDecisionEvidence = '';
+    }
+
     public function decideEstimate(): void
     {
-        app(RepairOffers::class)->approve(auth()->id(), $this->jobId, $this->version, (int) $this->estimateId, $this->approvalEvidence);
-        $this->refreshVersion();
+        $this->resetFeedback();
+        app(RepairOffers::class)->approve(auth()->id(), $this->jobId, $this->version, (int) $this->estimateId, $this->internalApprovalEvidence);
+        $this->internalApprovalEvidence = '';
+        $this->customerDecisionEvidence = '';
+        $this->refreshVersion('تم اعتماد السعر داخليًا بنجاح.');
     }
 
     public function issueQuote(): void
     {
+        $this->resetFeedback();
         app(RepairOffers::class)->issue(auth()->id(), $this->jobId, $this->version, (int) $this->estimateId);
-        $this->refreshVersion();
+        $this->internalApprovalEvidence = '';
+        $this->customerDecisionEvidence = '';
+        $this->refreshVersion('تم إصدار عرض الإصلاح بنجاح.');
     }
 
     public function acceptQuote(): void
     {
-        app(RepairOffers::class)->accept(auth()->id(), $this->jobId, $this->version, (int) $this->estimateId, $this->accepted, $this->approvalEvidence);
-        $this->refreshVersion();
+        $this->resetFeedback();
+        app(RepairOffers::class)->accept(auth()->id(), $this->jobId, $this->version, (int) $this->estimateId, $this->accepted, $this->customerDecisionEvidence);
+        $this->customerDecisionEvidence = '';
+        $this->refreshVersion('تم توثيق قرار العميل بنجاح.');
     }
 
     public function authorizeNonbillable(): void
     {
-        app(RepairOffers::class)->nonbillable(auth()->id(), $this->jobId, $this->version, $this->nonbillableKind, $this->warrantySource ? (int) $this->warrantySource : null, $this->approvalEvidence);
+        $this->resetFeedback();
+        app(RepairOffers::class)->nonbillable(auth()->id(), $this->jobId, $this->version, $this->nonbillableKind, $this->warrantySource ? (int) $this->warrantySource : null, $this->nonbillableEvidence);
+        $this->nonbillableEvidence = '';
         $this->refreshVersion();
     }
 
     public function authorizeContract(): void
     {
-        app(RepairOffers::class)->contract(auth()->id(), $this->jobId, $this->version, $this->approvalEvidence);
+        $this->resetFeedback();
+        app(RepairOffers::class)->contract(auth()->id(), $this->jobId, $this->version, $this->contractEvidence);
+        $this->contractEvidence = '';
         $this->refreshVersion();
     }
 
@@ -290,6 +328,7 @@ final class JobPage extends Component
 
     public function dispatchTransfer(): void
     {
+        $this->resetFeedback();
         $this->transferId = (string) app(WorkshopCustody::class)->dispatch(auth()->id(), $this->jobId, $this->version, (int) $this->destinationWorkshopId, $this->transferKey, $this->transferCondition, $this->reason);
         $this->transferKey = (string) Str::uuid();
         $this->refreshVersion();
@@ -297,6 +336,7 @@ final class JobPage extends Component
 
     public function receiveTransfer(): void
     {
+        $this->resetFeedback();
         app(WorkshopCustody::class)->receive(auth()->id(), $this->jobId, $this->version, (int) $this->transferId, $this->transferKey, $this->transferCondition);
         $this->transferKey = (string) Str::uuid();
         $this->refreshVersion();
@@ -304,12 +344,14 @@ final class JobPage extends Component
 
     public function state(string $action): void
     {
+        $this->resetFeedback();
         app(WorkshopExecution::class)->state(auth()->id(), $this->jobId, $this->version, $action, $this->reason);
         $this->refreshVersion();
     }
 
     public function recordWork(): void
     {
+        $this->resetFeedback();
         $d = $this->record;
         $d['started_at'] = $this->local($d['started_at']);
         $d['ended_at'] = $this->local($d['ended_at']);
@@ -320,24 +362,28 @@ final class JobPage extends Component
 
     public function recordTest(): void
     {
+        $this->resetFeedback();
         app(WorkshopExecution::class)->test(auth()->id(), $this->jobId, $this->version, $this->test);
         $this->refreshVersion();
     }
 
     public function verify(): void
     {
+        $this->resetFeedback();
         app(WorkshopExecution::class)->verify(auth()->id(), $this->jobId, $this->version, $this->finalCondition, $this->remainingFaults);
         $this->refreshVersion();
     }
 
     public function unrepairable(): void
     {
+        $this->resetFeedback();
         app(WorkshopExecution::class)->unrepairable(auth()->id(), $this->jobId, $this->version, $this->reason);
         $this->refreshVersion();
     }
 
     public function deliver(): void
     {
+        $this->resetFeedback();
         $d = $this->delivery;
         $d['delivered_at'] = $this->local($d['delivered_at']);
         app(WorkshopExecution::class)->deliver(auth()->id(), $this->jobId, $this->version, $this->deliveryKey, $d);
@@ -346,18 +392,21 @@ final class JobPage extends Component
 
     public function requestPart(): void
     {
+        $this->resetFeedback();
         $this->requirementId = (string) app(WorkshopParts::class)->requirement(auth()->id(), $this->jobId, $this->version, $this->part);
         $this->refreshVersion();
     }
 
     public function approveAlternative(): void
     {
+        $this->resetFeedback();
         $this->requirementId = (string) app(WorkshopParts::class)->alternative(auth()->id(), $this->jobId, $this->version, (int) $this->requirementId, (int) $this->alternativeProduct, $this->reason);
         $this->refreshVersion();
     }
 
     public function reservePart(): void
     {
+        $this->resetFeedback();
         $r = app(WorkshopParts::class)->reserve(auth()->id(), $this->jobId, (int) $this->requirementId, $this->quantity, $this->reserveKey);
         $this->reservationId = (string) $r['id'];
         $this->reserveKey = (string) Str::uuid();
@@ -366,6 +415,7 @@ final class JobPage extends Component
 
     public function issuePart(): void
     {
+        $this->resetFeedback();
         app(WorkshopParts::class)->issue(auth()->id(), $this->jobId, (int) $this->reservationId, $this->quantity, $this->issueKey);
         $this->issueKey = (string) Str::uuid();
         $this->refreshVersion();
@@ -373,12 +423,14 @@ final class JobPage extends Component
 
     public function releasePart(): void
     {
+        $this->resetFeedback();
         app(WorkshopParts::class)->release(auth()->id(), $this->jobId, (int) $this->reservationId, (string) Str::uuid());
         $this->refreshVersion();
     }
 
     public function returnPart(): void
     {
+        $this->resetFeedback();
         app(WorkshopParts::class)->returnUnused(auth()->id(), $this->jobId, (int) $this->issueId, $this->quantity, $this->returnKey, $this->reason, preg_split('/\R/u', $this->partSerials, -1, PREG_SPLIT_NO_EMPTY));
         $this->returnKey = (string) Str::uuid();
         $this->refreshVersion();
@@ -386,18 +438,21 @@ final class JobPage extends Component
 
     public function usePart(): void
     {
+        $this->resetFeedback();
         app(WorkshopParts::class)->usage(auth()->id(), $this->jobId, (int) $this->recordId, (int) $this->requirementId, $this->quantity, preg_split('/\R/u', $this->partSerials, -1, PREG_SPLIT_NO_EMPTY));
         $this->refreshVersion();
     }
 
     public function requestInvoice(): void
     {
+        $this->resetFeedback();
         app(WorkshopFinance::class)->requestInvoice(auth()->id(), $this->jobId, $this->invoiceKey, $this->invoiceDate, $this->dueDate);
         $this->refreshVersion();
     }
 
     public function invoiceStep(int $version, string $step): void
     {
+        $this->resetFeedback();
         $invoice = app(WorkshopFinance::class)->invoice(auth()->id(), $this->jobId);
         abort_unless($invoice, 409, 'أحل الإصلاح للفوترة أولاً.');
         $api = app(ReceivablesPayablesApi::class);
@@ -411,6 +466,7 @@ final class JobPage extends Component
 
     public function collectInvoice(): void
     {
+        $this->resetFeedback();
         $w = DB::table('workshop_jobs')->find($this->jobId);
         abort_unless($w, 404);
         $invoice = app(WorkshopFinance::class)->invoice(auth()->id(), $w->id);
@@ -429,6 +485,7 @@ final class JobPage extends Component
 
     public function recordDeposit(): void
     {
+        $this->resetFeedback();
         app(WorkshopFinance::class)->collectDeposit(auth()->id(), $this->jobId, $this->depositKey, $this->deposit);
         $this->depositKey = (string) Str::uuid();
         $this->reset('deposit');
@@ -438,6 +495,7 @@ final class JobPage extends Component
 
     public function applyDeposit(): void
     {
+        $this->resetFeedback();
         app(WorkshopFinance::class)->applyDeposit(
             auth()->id(),
             $this->jobId,
@@ -454,6 +512,7 @@ final class JobPage extends Component
 
     public function refundDeposit(): void
     {
+        $this->resetFeedback();
         app(WorkshopFinance::class)->refundDeposit(
             auth()->id(),
             $this->jobId,
@@ -472,24 +531,28 @@ final class JobPage extends Component
 
     public function cancelAfterDiagnosis(): void
     {
+        $this->resetFeedback();
         app(WorkshopExecution::class)->cancelAfterDiagnosis(auth()->id(), $this->jobId, $this->version, $this->cancellationForm);
         $this->refreshVersion();
     }
 
     public function recognizeLabor(): void
     {
+        $this->resetFeedback();
         app(WorkshopFinance::class)->recognizeLabor(auth()->id(), $this->jobId, (int) $this->laborEntryId);
         $this->refreshVersion();
     }
 
     public function linkExpense(): void
     {
+        $this->resetFeedback();
         app(WorkshopFinance::class)->linkExpense(auth()->id(), $this->jobId, (int) $this->expenseJournal, $this->reason);
         $this->refreshVersion();
     }
 
     public function proposeRate(): void
     {
+        $this->resetFeedback();
         $w = DB::table('workshop_jobs')->find($this->jobId);
         $this->rateId = (string) app(WorkshopEstimates::class)->proposeRate(auth()->id(), $this->rate + ['branch_id' => $w->branch_id]);
         $this->refreshVersion();
@@ -497,6 +560,7 @@ final class JobPage extends Component
 
     public function approveRate(): void
     {
+        $this->resetFeedback();
         app(WorkshopEstimates::class)->approveRate(auth()->id(), (int) $this->rateId);
         $this->refreshVersion();
     }
@@ -619,9 +683,19 @@ final class JobPage extends Component
         $canRefundAdvance = false;
         $refundAccounts = [];
         $customerAdvanceMapped = false;
+        $financialActivation = ['activated' => false, 'go_live_date' => null, 'customer_advance_mapped' => false];
+        $canViewAccountingSetup = false;
+        if (in_array($this->tab, ['delivery', 'billing'], true)) {
+            $financialActivation = app(AccountingApi::class)->activationStatus();
+            try {
+                app(OrganizationApi::class)->authorize(new AuthorizeRequest($actor, 'M11.setup_view'));
+                $canViewAccountingSetup = true;
+            } catch (ContractException) {
+            }
+        }
+        $customerAdvanceMapped = (bool) $financialActivation['customer_advance_mapped'];
         if ($this->tab === 'billing') {
             $financialLedger = $canBillingHandoff ? app(WorkshopFinance::class)->ledger($actor, $w->id) : $financialLedger;
-            $customerAdvanceMapped = DB::table('accounting_account_mappings')->where('purpose', 'customer_advance')->exists();
             foreach (['canApplyAdvance' => 'M12.advance_apply', 'canRefundAdvance' => 'M13.advance_refund'] as $flag => $permission) {
                 try {
                     app(OrganizationApi::class)->authorize(new AuthorizeRequest($actor, $permission, $w->branch_id));
@@ -638,6 +712,6 @@ final class JobPage extends Component
             }
         }
 
-        return view('workshops.job', compact('w', 'access', 'requirements', 'estimates', 'canCosts', 'canBillingHandoff', 'catalogAvailable', 'stockControls', 'users', 'technicians', 'partLabels', 'collectionAccounts', 'canValidateInvoice', 'canPostInvoice', 'offerNet', 'offerTaxPreview', 'offerTotalPreview', 'canSelfApprove', 'cancellation', 'financialLedger', 'canApplyAdvance', 'canRefundAdvance', 'refundAccounts', 'customerAdvanceMapped') + ['quotes' => DB::table('workshop_quotes')->where('job_id', $w->id)->get(), 'quoteApprovals' => DB::table('workshop_quote_approvals')->whereIn('estimate_id', $estimates->pluck('id'))->get(), 'deliveries' => DB::table('workshop_deliveries')->where('job_id', $w->id)->get(), 'availability' => $this->tab === 'parts' && ! empty($this->part['product_id']) && ! empty($this->part['warehouse_id']) ? app(InventoryApi::class)->getAvailability($actor, (int) $this->part['warehouse_id'], (int) $this->part['product_id']) : null, 'intake' => DB::table('workshop_intakes')->find($w->intake_id), 'workshops' => $access->query($actor, 'workshops')->where('branch_id', $w->branch_id)->where('active', true)->get(), 'products' => $products, 'warehouses' => $this->tab === 'parts' ? app(InventoryApi::class)->reservationWarehouses($actor, $w->branch_id) : [], 'records' => DB::table('workshop_work_records')->where('job_id', $w->id)->get(), 'laborEntries' => $canCosts ? DB::table('workshop_labor_entries')->where('job_id', $w->id)->get() : collect(), 'customerParts' => DB::table('workshop_customer_parts')->where('job_id', $w->id)->get(), 'rates' => $canCosts ? DB::table('workshop_rates')->where('branch_id', $w->branch_id)->get() : collect(), 'tests' => DB::table('workshop_tests')->where('job_id', $w->id)->get(), 'reservations' => DB::table('workshop_part_reservations')->whereIn('requirement_id', $ids)->get(), 'issues' => DB::table('workshop_part_issues')->whereIn('requirement_id', $ids)->get($canCosts ? ['*'] : ['id', 'requirement_id', 'reservation_id', 'quantity', 'movement_id', 'serials']), 'costs' => $this->tab === 'costs' ? app(WorkshopFinance::class)->costs($actor, $w->id) : null, 'profitability' => $this->tab === 'costs' ? app(WorkshopFinance::class)->profitability($actor, $w->id) : null, 'invoice' => $invoice, 'history' => DB::table('workshop_activities')->where('job_id', $w->id)->orderBy('id')->get(), 'verifications' => DB::table('workshop_verifications')->where('job_id', $w->id)->get()]);
+        return view('workshops.job', compact('w', 'access', 'requirements', 'estimates', 'canCosts', 'canBillingHandoff', 'catalogAvailable', 'stockControls', 'users', 'technicians', 'partLabels', 'collectionAccounts', 'canValidateInvoice', 'canPostInvoice', 'offerNet', 'offerTaxPreview', 'offerTotalPreview', 'canSelfApprove', 'cancellation', 'financialLedger', 'canApplyAdvance', 'canRefundAdvance', 'refundAccounts', 'customerAdvanceMapped', 'financialActivation', 'canViewAccountingSetup') + ['quotes' => DB::table('workshop_quotes')->where('job_id', $w->id)->get(), 'quoteApprovals' => DB::table('workshop_quote_approvals')->whereIn('estimate_id', $estimates->pluck('id'))->get(), 'deliveries' => DB::table('workshop_deliveries')->where('job_id', $w->id)->get(), 'availability' => $this->tab === 'parts' && ! empty($this->part['product_id']) && ! empty($this->part['warehouse_id']) ? app(InventoryApi::class)->getAvailability($actor, (int) $this->part['warehouse_id'], (int) $this->part['product_id']) : null, 'intake' => DB::table('workshop_intakes')->find($w->intake_id), 'workshops' => $access->query($actor, 'workshops')->where('branch_id', $w->branch_id)->where('active', true)->get(), 'products' => $products, 'warehouses' => $this->tab === 'parts' ? app(InventoryApi::class)->reservationWarehouses($actor, $w->branch_id) : [], 'records' => DB::table('workshop_work_records')->where('job_id', $w->id)->get(), 'laborEntries' => $canCosts ? DB::table('workshop_labor_entries')->where('job_id', $w->id)->get() : collect(), 'customerParts' => DB::table('workshop_customer_parts')->where('job_id', $w->id)->get(), 'rates' => $canCosts ? DB::table('workshop_rates')->where('branch_id', $w->branch_id)->get() : collect(), 'tests' => DB::table('workshop_tests')->where('job_id', $w->id)->get(), 'reservations' => DB::table('workshop_part_reservations')->whereIn('requirement_id', $ids)->get(), 'issues' => DB::table('workshop_part_issues')->whereIn('requirement_id', $ids)->get($canCosts ? ['*'] : ['id', 'requirement_id', 'reservation_id', 'quantity', 'movement_id', 'serials']), 'costs' => $this->tab === 'costs' ? app(WorkshopFinance::class)->costs($actor, $w->id) : null, 'profitability' => $this->tab === 'costs' ? app(WorkshopFinance::class)->profitability($actor, $w->id) : null, 'invoice' => $invoice, 'history' => DB::table('workshop_activities')->where('job_id', $w->id)->orderBy('id')->get(), 'verifications' => DB::table('workshop_verifications')->where('job_id', $w->id)->get()]);
     }
 }

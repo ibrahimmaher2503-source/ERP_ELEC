@@ -40,7 +40,7 @@
                 <div class="mt-4 grid gap-4 rounded-xl border border-blue-100 bg-blue-50/35 p-3.5 sm:grid-cols-3">
                     <flux:input wire:model.live="quickSpecs.type" label="النوع / عدد الأقطاب" placeholder="مثال: ثلاثي 3P / هوائي / حراري" maxlength="200" />
                     <flux:input wire:model.live="quickSpecs.ampere" label="الأمبير / المقطع" placeholder="مثال: 100 A أو 16 mm²" maxlength="120" />
-                    <flux:input wire:model.live="quickSpecs.kilo" label="أمر الكيلو (kA / kW)" placeholder="مثال: 36 kA أو 15 kW" maxlength="120" />
+                    <flux:input wire:model.live="quickSpecs.kilo" label="سعة القطع أو القدرة (kA / kW)" placeholder="مثال: 36 kA (للقواطع) أو 15 kW (للمحركات)" description="أدخل القيمة مع وحدتها، وللأصناف التي تحتاج القيمتين معًا أضف الثانية في الخصائص الإضافية أدناه." maxlength="120" />
                 </div>
             </x-erp.section-card>
 

@@ -59,7 +59,16 @@ final class PurchasingExportController
             abort_unless(ctype_digit((string) request('branch')), 422);
             $q->where('branch_id', (int) request('branch'));
         }
-        $path = app(WorkbookCodec::class)->write('purchasing-'.$entity, $columns, (function () use ($q, $columns) {
+        $path = app(WorkbookCodec::class)->write('purchasing-'.$entity, $columns, (function () use ($q, $columns, $entity) {
+            if ($entity === 'orders') {
+                foreach ($q->orderBy('purchasing_orders.id')->limit(10001)->get() as $row) {
+                    $data = (array) $row;
+                    $data['receiving_status'] = PurchaseOrderProjection::RECEIVING_STATUSES[$data['receiving_status'] ?? ''] ?? ($data['receiving_status'] ?? '');
+                    yield $data;
+                }
+
+                return;
+            }
             foreach ($q->orderBy('id')->limit(10001)->get(array_keys($columns)) as $row) {
                 yield (array) $row;
             }

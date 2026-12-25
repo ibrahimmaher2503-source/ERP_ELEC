@@ -50,6 +50,9 @@
                     <flux:button :variant="$action==='cancel'?'danger':'primary'" wire:click="applyAction('{{ $action }}')" wire:confirm="{{ $action==='receive' ? 'تأكيد وصول كامل الكمية المتبقية بحالة سليمة (ويشمل استرداد أي مفقود سابق كواصل سليم)؟ لا يمكن التراجع بعد الترحيل.' : 'تنفيذ الإجراء على المستند المحفوظ؟' }}" wire:loading.attr="disabled">{{ $label }}</flux:button>
                 @endforeach
                 @if($record->linked_document_id)<flux:button :href="route('inventory.document.show',['adjustment',$record->linked_document_id])" wire:navigate>فتح تسوية فروق الجرد #{{ $record->linked_document_id }}</flux:button>@endif
+                @if($kind === 'issue' && $record->status === 'posted' && in_array($record->issue_purpose ?? 'standard', ['replacement', 'rental'], true) && $access->allows(auth()->id(), 'correction_execute', $record->warehouse_id))
+                    <flux:button :href="route('inventory.corrections', ['warehouse' => $record->warehouse_id])" icon="arrow-uturn-left" wire:navigate>{{ ($record->issue_purpose ?? 'standard') === 'replacement' ? 'إرجاع البديل' : 'إرجاع الإيجار' }}</flux:button>
+                @endif
             </div>
         </div>
         @if($record->status === 'cancelled')
@@ -93,9 +96,16 @@
                 <div class="grid gap-4 md:grid-cols-2">
                     <flux:select label="{{ $kind==='transfer' ? 'من مستودع' : 'المستودع' }}" wire:model.live="form.warehouse_id" :disabled="$record !== null" required><option value="">اختر المستودع</option>@foreach($warehouses as $w)<option value="{{ $w->id }}">{{ $w->name }}</option>@endforeach</flux:select>
                     @if($kind==='transfer')<flux:select label="إلى مستودع" wire:model="form.destination_id" required><option value="">اختر المستودع</option>@foreach($warehouses as $w)<option value="{{ $w->id }}">{{ $w->name }}</option>@endforeach</flux:select>@endif
+                    @if($kind==='issue')
+                        <flux:select label="نوع الصرف" wire:model.live="form.issue_purpose" description="اختر «صرف بديل مؤقت» أو «صرف إيجار معدة» لتتبع الحركة في سجل الحركات وإتاحتها للإرجاع لاحقًا." required>
+                            @foreach(\App\Modules\Inventory\Application\InventoryDocuments::ISSUE_PURPOSES as $purposeKey => $purposeLabel)
+                                <option value="{{ $purposeKey }}">{{ $purposeLabel }}</option>
+                            @endforeach
+                        </flux:select>
+                    @endif
                     <flux:input label="السبب / ملاحظات المستند" wire:model="form.reason" required maxlength="500" placeholder="مثال: رصيد افتتاحي، أو سبب العملية" />
                 </div>
-                <flux:error name="reason" /><flux:error name="warehouse_id" />
+                <flux:error name="reason" /><flux:error name="warehouse_id" /><flux:error name="issue_purpose" />
             </x-erp.section-card>
 
             <x-erp.section-card title="الأصناف والكميات بالوحدة الأساسية" icon="cube">
@@ -139,6 +149,7 @@
             <dl class="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <div><dt class="text-xs text-slate-500">{{ $kind==='transfer' ? 'من مستودع' : 'المستودع' }}</dt><dd class="mt-1 font-semibold">{{ $wName($record->warehouse_id) }}</dd></div>
                 @if($record->destination_id)<div><dt class="text-xs text-slate-500">إلى مستودع</dt><dd class="mt-1 font-semibold">{{ $wName($record->destination_id) }}</dd></div>@endif
+                @if($kind==='issue')<div><dt class="text-xs text-slate-500">نوع الصرف</dt><dd class="mt-1"><span class="inventory-badge !ms-0" data-tone="{{ ($record->issue_purpose ?? 'standard') === 'standard' ? 'neutral' : 'info' }}">{{ \App\Modules\Inventory\Application\InventoryDocuments::ISSUE_PURPOSES[$record->issue_purpose ?? 'standard'] ?? 'صرف عادي' }}</span></dd></div>@endif
                 <div class="sm:col-span-2 lg:col-span-1"><dt class="text-xs text-slate-500">السبب / ملاحظات المستند</dt><dd class="mt-1">{{ $record->reason }}</dd></div>
                 <div><dt class="text-xs text-slate-500">المنشئ</dt><dd class="mt-1"><x-erp.user-name :id="$record->created_by" /></dd></div>
                 @if($record->approved_by)<div><dt class="text-xs text-slate-500">المعتمد</dt><dd class="mt-1"><x-erp.user-name :id="$record->approved_by" />@if($record->approved_at) · <time class="text-xs text-slate-500">{{ \Carbon\CarbonImmutable::parse($record->approved_at)->timezone('Africa/Cairo')->format('Y-m-d H:i') }}</time>@endif</dd></div>@endif

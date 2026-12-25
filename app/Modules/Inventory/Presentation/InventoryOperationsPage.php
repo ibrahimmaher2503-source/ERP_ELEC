@@ -113,8 +113,15 @@ final class InventoryOperationsPage extends Component
             $message = 'تم عزل الكمية؛ الرصيد الفعلي ثابت والمتاح انخفض.';
         } else {
             abort_unless($this->screen === 'corrections', 422);
-            $out = app(InventoryCorrections::class)->reverse(auth()->id(), $data + ['movement_id' => $source->id]);
-            $message = $out['status'] === 'posted' ? 'تم ترحيل الحركة التصحيحية مع بقاء الأصل ثابتًا.' : 'حفظ طلب التصحيح بانتظار التكامل المالي؛ لم تتغير الكميات.';
+            if (in_array($source->operation, ['replacement_issue', 'rental_issue'], true)) {
+                $out = app(InventoryCorrections::class)->returnLoan(auth()->id(), $data + ['movement_id' => $source->id]);
+                $message = $source->operation === 'replacement_issue'
+                    ? 'تم تسجيل إرجاع البديل وإعادة الرصيد للمتاح.'
+                    : 'تم تسجيل إرجاع الإيجار وإعادة الرصيد للمتاح.';
+            } else {
+                $out = app(InventoryCorrections::class)->reverse(auth()->id(), $data + ['movement_id' => $source->id]);
+                $message = $out['status'] === 'posted' ? 'تم ترحيل الحركة التصحيحية مع بقاء الأصل ثابتًا.' : 'حفظ طلب التصحيح بانتظار التكامل المالي؛ لم تتغير الكميات.';
+            }
         }
         $this->operationKey = (string) Str::uuid();
         $this->form = ['source_movement_id' => '', 'quantity' => '', 'reason' => '', 'serials' => ''];

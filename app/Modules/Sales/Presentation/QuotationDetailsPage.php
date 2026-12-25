@@ -3,6 +3,7 @@
 namespace App\Modules\Sales\Presentation;
 
 use App\Modules\Sales\Application\ConvertAcceptedQuotation;
+use App\Modules\Sales\Application\DraftTaxPreview;
 use App\Modules\Sales\Application\QuotationAccess;
 use App\Modules\Sales\Application\QuotationActions;
 use App\Modules\Sales\Application\QuotationApprovals;
@@ -162,6 +163,9 @@ class QuotationDetailsPage extends Component
         $conversionBranches = app(SalesOrderAccess::class)->allows($actor)
             ? app(SalesOrderCatalog::class)->branches($actor, 'convert') : [];
 
-        return view('sales.quotations.'.static::SCREEN, ['record' => $r, 'officialIssue' => $officialIssue, 'acceptanceRecord' => $acceptanceRecord, 'conversion' => $conversion, 'conversionBranches' => $conversionBranches, 'documents' => $documents, 'history' => $history, 'approvalRequests' => $r->approvals()->get(), 'evaluation' => app(QuotationCommercialPolicy::class)->evaluate($r), 'blockers' => app(QuotationReadiness::class)->blockers($r), 'can' => fn ($a) => $access->allows($actor, $a)])->layout('layouts::app', ['title' => 'تفاصيل عرض السعر']);
+        $readiness = app(QuotationReadiness::class);
+        $amounts = DraftTaxPreview::enrich($r->calculation ?? [], (string) ($r->tax_treatment ?? 'rule'), $r->quotation_date?->toDateString());
+
+        return view('sales.quotations.'.static::SCREEN, ['record' => $r, 'amounts' => $amounts, 'officialIssue' => $officialIssue, 'acceptanceRecord' => $acceptanceRecord, 'conversion' => $conversion, 'conversionBranches' => $conversionBranches, 'documents' => $documents, 'history' => $history, 'approvalRequests' => $r->approvals()->get(), 'evaluation' => app(QuotationCommercialPolicy::class)->evaluate($r), 'blockers' => $readiness->blockers($r), 'categorizedBlockers' => $readiness->categorizedBlockers($r), 'can' => fn ($a) => $access->allows($actor, $a)])->layout('layouts::app', ['title' => 'تفاصيل عرض السعر']);
     }
 }

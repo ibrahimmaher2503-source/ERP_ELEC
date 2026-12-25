@@ -851,7 +851,9 @@ final class WorkbookCodec
     {
         $previousCache = Settings::getCache();
         $cachePath = $this->privateDirectory('cache/'.Str::uuid());
-        Settings::setCache(new Repository(new FileStore(app('files'), $cachePath, 0600)));
+        // Do not pass 0600 as FileStore filePermission: Laravel's FileStore chmods nested
+        // cache subdirectories with the same mode, stripping +x on Linux and breaking exports.
+        Settings::setCache(new Repository(new FileStore(app('files'), $cachePath)));
 
         try {
             return $callback();

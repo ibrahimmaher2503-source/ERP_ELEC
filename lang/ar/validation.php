@@ -9,6 +9,7 @@ $fieldNames = [
     'gender' => 'النوع', 'address' => 'العنوان', 'line' => 'العنوان التفصيلي', 'label' => 'الاسم التعريفي',
     'country' => 'الدولة', 'city' => 'المدينة', 'region' => 'المنطقة', 'postal_code' => 'الرمز البريدي',
     'branch_id' => 'الفرع', 'warehouse_id' => 'المستودع', 'destination_id' => 'المستودع المستقبل',
+    'issue_purpose' => 'نوع الصرف',
     'customer_id' => 'العميل', 'supplier_id' => 'المورد', 'employee_id' => 'الموظف', 'user_id' => 'المستخدم',
     'technician_id' => 'الفني', 'job_title' => 'المسمى الوظيفي', 'project_id' => 'المشروع', 'task_id' => 'المهمة',
     'product_id' => 'الصنف', 'sku' => 'رمز الصنف', 'barcode' => 'الباركود', 'unit_id' => 'وحدة القياس',
@@ -25,6 +26,16 @@ $fieldNames = [
     'request_date' => 'تاريخ الطلب', 'expected_date' => 'موعد التوريد', 'requested_delivery_date' => 'موعد التسليم المطلوب',
     'date' => 'التاريخ', 'month' => 'الشهر', 'time' => 'الوقت', 'starts_on' => 'تاريخ البداية', 'ends_on' => 'تاريخ النهاية',
     'start_date' => 'تاريخ البداية', 'end_date' => 'تاريخ النهاية', 'starts_at' => 'وقت البداية', 'ends_at' => 'وقت النهاية',
+    'started_at' => 'وقت البداية', 'ended_at' => 'وقت النهاية',
+    'manager_id' => 'مدير المشروع', 'responsible_id' => 'المسؤول', 'responsible_employee_id' => 'الموظف المسؤول',
+    'published_on' => 'تاريخ النشر', 'deadlines' => 'المواعيد',
+    'final_at' => 'الموعد النهائي لتقديم العطاء', 'opening_at' => 'موعد فتح المظاريف',
+    'technical_at' => 'موعد العرض الفني', 'financial_at' => 'موعد العرض المالي',
+    'clarification_at' => 'موعد الاستفسارات', 'site_visit_at' => 'موعد الزيارة الميدانية',
+    'service_product_id' => 'صنف الخدمة', 'billing_mode' => 'طريقة الفوترة',
+    'sla_response_minutes' => 'مدة الاستجابة', 'sla_resolution_minutes' => 'مدة المعالجة',
+    'covered_labor_minutes' => 'وقت العمل المغطى', 'coverage' => 'المعدات المغطاة',
+    'preventive_schedule' => 'جدول الصيانة الوقائية', 'boq' => 'جدول كميات الأعمال',
     'start_time' => 'وقت البداية', 'end_time' => 'وقت النهاية', 'break_minutes' => 'دقائق الراحة', 'grace_minutes' => 'دقائق السماح',
     'check_in' => 'وقت الحضور', 'check_out' => 'وقت الانصراف', 'minutes' => 'الدقائق', 'shift_id' => 'الوردية',
     'schedule_id' => 'الوردية المجدولة', 'title' => 'العنوان', 'number' => 'الرقم', 'description' => 'الوصف',
@@ -54,10 +65,12 @@ $fieldNames = [
     'observations' => 'الملاحظات الفنية', 'work_type' => 'نوع العمل', 'outcome' => 'نتيجة الاختبار',
     'results' => 'نتائج وملاحظات الاختبار', 'condition' => 'الحالة', 'disposition' => 'حالة قطعة العميل',
     'technicianId' => 'الفني', 'workshopId' => 'الورشة', 'approvalEvidence' => 'مرجع الاعتماد / الدليل',
+    'internalApprovalEvidence' => 'مرجع الاعتماد الداخلي', 'customerDecisionEvidence' => 'دليل قرار العميل',
+    'nonbillableEvidence' => 'مرجع تفويض الإصلاح غير المدفوع', 'contractEvidence' => 'مرجع اعتماد التغطية التعاقدية',
     'tax_treatment' => 'المعاملة الضريبية', 'tax_exempt_reason' => 'سبب عدم الخضوع للضريبة',
 ];
 $attributes = $fieldNames;
-foreach (['form', 'contact', 'address', 'billing', 'shipping', 'shift', 'schedule', 'punch', 'adjustment', 'reservation', 'assignment', 'collection', 'commercial', 'configuration', 'part', 'taxRule', 'acceptance', 'estimate', 'diagnosis', 'delivery', 'record', 'test', 'rate', 'customerPart', 'taxEnd'] as $prefix) {
+foreach (['form', 'contact', 'address', 'billing', 'shipping', 'shift', 'schedule', 'punch', 'adjustment', 'reservation', 'assignment', 'collection', 'commercial', 'configuration', 'part', 'taxRule', 'acceptance', 'estimate', 'diagnosis', 'delivery', 'record', 'test', 'rate', 'customerPart', 'taxEnd', 'deadlines', 'form.deadlines'] as $prefix) {
     foreach ($fieldNames as $name => $label) {
         $attributes[$prefix.'.'.$name] = $label;
     }

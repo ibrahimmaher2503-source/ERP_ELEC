@@ -30,12 +30,16 @@
         </div>
     @elseif(isset($amounts['preview_tax']))
         <div>
-            <dt class="text-slate-500">الضريبة المقدرة</dt>
+            <dt class="text-slate-500">الضريبة المقدرة{{ isset($amounts['tax_rate']) ? ' ('.$amounts['tax_rate'].'%)' : '' }}</dt>
             <dd class="mt-1 font-semibold tabular-nums"><bdi>{{ D::money($amounts['preview_tax'] ?? null) }} ج.م</bdi></dd>
         </div>
         <div class="col-span-2 rounded-lg bg-blue-50/70 px-3 py-2.5 ring-1 ring-blue-200">
             <dt class="text-xs font-semibold text-blue-900">الإجمالي المقدر قبل الاعتماد</dt>
             <dd class="mt-1 text-lg font-bold text-blue-900 tabular-nums"><bdi>{{ D::money($amounts['preview_total'] ?? null) }} ج.م</bdi></dd>
+        </div>
+    @elseif(($amounts['tax_status'] ?? null) === 'rule_unavailable')
+        <div class="col-span-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
+            <strong>الضريبة:</strong> {{ $amounts['tax_reason'] ?? 'لا توجد قاعدة ضريبية سارية لتاريخ المستند.' }}
         </div>
     @endif
 </dl>

@@ -3,7 +3,7 @@
     $access = app(\App\Modules\Inventory\Application\InventoryAccess::class);
     $canCreate = $access->ids(auth()->id(), app(\App\Modules\Inventory\Application\InventoryDocuments::class)->permission($kind, 'create')) !== [];
     $wName = fn ($id) => $warehouses->firstWhere('id', $id)?->name ?? '—';
-    $hasFilters = $search !== '' || $warehouse !== '' || $direction !== '' || $status !== '';
+    $hasFilters = $search !== '' || $warehouse !== '' || $direction !== '' || $status !== '' || $purpose !== '';
     $total = $counts->sum();
     $purchasingNav = $kind === 'opening' ? app(\App\Modules\Purchasing\Application\PurchasingAccess::class)->navigation(auth()->id()) : [];
     $accountingNav = $kind === 'opening' ? app(\App\Modules\Accounting\Application\AccountingAccess::class)->navigation(auth()->id()) : [];
@@ -34,7 +34,7 @@
     @endif
 
     <x-ui.panel>
-        <x-ui.filters id="inventory-document-filters" target="search,warehouse,direction,status" :reset="['search' => '', 'warehouse' => '', 'direction' => '', 'status' => '']">
+        <x-ui.filters id="inventory-document-filters" target="search,warehouse,direction,status,purpose" :reset="['search' => '', 'warehouse' => '', 'direction' => '', 'status' => '', 'purpose' => '']">
             <x-slot:search><flux:input wire:model.live.debounce.300ms="search" label="البحث" icon="magnifying-glass" placeholder="رقم المستند أو السبب" clearable /></x-slot:search>
             <div class="grid gap-3 sm:grid-cols-2">
                 <flux:select wire:model.live="warehouse" label="المستودع"><option value="">كل المستودعات المصرح بها</option>@foreach($warehouses as $w)<option value="{{ $w->id }}">{{ $w->name }}</option>@endforeach</flux:select>
@@ -43,6 +43,14 @@
                     <option value="">كل الاتجاهات</option>
                     <option value="out">صادر من المستودع</option>
                     <option value="in">وارد إلى المستودع</option>
+                </flux:select>
+                @endif
+                @if($kind === 'issue')
+                <flux:select wire:model.live="purpose" label="نوع الصرف">
+                    <option value="">كل أنواع الصرف</option>
+                    @foreach(\App\Modules\Inventory\Application\InventoryDocuments::ISSUE_PURPOSES as $purposeKey => $purposeLabel)
+                        <option value="{{ $purposeKey }}">{{ $purposeLabel }}</option>
+                    @endforeach
                 </flux:select>
                 @endif
             </div>
@@ -68,7 +76,7 @@
                     @php([$statusLabel,$tone] = D::documentStatus($kind, $r->status))
                     @php($ls = $lineStats[$r->id] ?? null)
                     <tr role="row" wire:key="document-{{ $r->id }}">
-                        <td role="cell" data-label="المستند"><div><a class="font-semibold" href="{{ route('inventory.document.show',[$kind,$r->id]) }}" wire:navigate>#{{ $r->id }}</a><small class="block text-slate-500"><x-erp.user-name :id="$r->created_by" /></small></div></td>
+                        <td role="cell" data-label="المستند"><div><a class="font-semibold" href="{{ route('inventory.document.show',[$kind,$r->id]) }}" wire:navigate>#{{ $r->id }}</a>@if($kind === 'issue' && ($r->issue_purpose ?? 'standard') !== 'standard')<span class="inventory-badge" data-tone="info">{{ $r->issue_purpose === 'replacement' ? 'بديل' : 'إيجار' }}</span>@endif<small class="block text-slate-500"><x-erp.user-name :id="$r->created_by" /></small></div></td>
                         <td role="cell" data-label="المستودع"><div>{{ $wName($r->warehouse_id) }}@if($r->destination_id)<span class="block text-xs text-slate-500">← {{ $wName($r->destination_id) }}</span>@endif</div></td>
                         <td role="cell" data-label="الأصناف"><div>
                             @if(!$ls)—

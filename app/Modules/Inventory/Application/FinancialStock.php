@@ -55,11 +55,27 @@ final class FinancialStock
                 'amount' => $amount, 'debit_purpose' => 'cogs', 'credit_purpose' => 'inventory'];
         }
         $doc = $m?->document_id ? DB::table('inventory_documents')->find($m->document_id) : null;
+        if ($m && in_array($m->operation, ['replacement_return', 'rental_return'], true) && $m->source_module === 'Inventory' && $doc && $doc->status === 'posted') {
+            app(InventoryAccess::class)->authorize($actor, 'correction_execute', $m->warehouse_id);
+            $original = DB::table('inventory_movements')->find($m->reversal_id);
+            $expectedOriginalOp = $m->operation === 'replacement_return' ? 'replacement_issue' : 'rental_issue';
+            abort_unless($original && $original->document_id === $doc->id && $original->source_module === 'Inventory'
+                && $original->operation === $expectedOriginalOp && $original->reversal_id === null
+                && $doc->kind === 'issue' && $doc->approved_by && bccomp($m->quantity, '0', 8) > 0, 422);
+            $layer = DB::table('inventory_fifo_layers')->where('movement_id', $movement)->first();
+            abort_unless($layer && bccomp($layer->original_quantity, $m->quantity, 8) === 0, 422);
+
+            return ['movement_id' => $movement, 'branch_id' => DB::table('inventory_warehouses')->where('id', $m->warehouse_id)->value('branch_id'),
+                'date' => CarbonImmutable::parse($m->posted_at)->setTimezone('Africa/Cairo')->toDateString(),
+                'created_by' => $doc->created_by, 'approved_by' => $doc->approved_by, 'amount' => $layer->original_value,
+                'debit_purpose' => 'inventory',
+                'credit_purpose' => 'inventory_issue'];
+        }
         if ($m && $m->operation === 'correction' && $m->source_module === 'Inventory' && $doc && $doc->status === 'posted') {
             app(InventoryAccess::class)->authorize($actor, 'correction_execute', $m->warehouse_id);
             $original = DB::table('inventory_movements')->find($m->reversal_id);
             abort_unless($original && $original->document_id === $doc->id && $original->source_module === 'Inventory'
-                && in_array($original->operation, ['issue_post', 'adjustment_post'], true) && $original->reversal_id === null
+                && in_array($original->operation, ['issue_post', 'adjustment_post', 'replacement_issue', 'rental_issue'], true) && $original->reversal_id === null
                 && in_array($doc->kind, ['issue', 'adjustment'], true) && $doc->approved_by, 422);
             $positive = bccomp($m->quantity, '0', 8) > 0;
             if ($positive) {
@@ -83,7 +99,7 @@ final class FinancialStock
                 'credit_purpose' => $positive ? ($doc->kind === 'issue' ? 'inventory_issue' : 'stock_adjustment') : 'inventory'];
         }
         $transfer = $m && in_array($m->operation, ['transfer_dispatch', 'transfer_receive'], true);
-        if (! $m || ! $doc || $m->source_module !== 'Inventory' || ! in_array($m->operation, ['issue_post', 'adjustment_post', 'transfer_dispatch', 'transfer_receive'], true)
+        if (! $m || ! $doc || $m->source_module !== 'Inventory' || ! in_array($m->operation, ['issue_post', 'adjustment_post', 'replacement_issue', 'rental_issue', 'transfer_dispatch', 'transfer_receive'], true)
             || ! in_array($doc->kind, ['issue', 'adjustment', 'transfer'], true) || ! in_array($doc->status, ['approved', 'dispatched'], true) || ! $doc->approved_by) {
             InventoryActions::fail('مصدر صرف المخزون غير مؤهل لقيده المالي.');
         }

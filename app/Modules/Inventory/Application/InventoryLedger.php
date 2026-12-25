@@ -62,8 +62,8 @@ final class InventoryLedger
 
             return;
         }
-        $costedIssue = in_array($operation, ['issue_post', 'adjustment_post', 'transfer_dispatch', 'reservation_issue', 'project_issue', 'maintenance_issue', 'workshop_issue', 'correction', 'supplier_return'], true) && bccomp($delta, '0', 8) < 0;
-        $costedReceipt = in_array($operation, ['transfer_receive', 'maintenance_return', 'workshop_return', 'sales_return'], true) || (in_array($operation, ['adjustment_post', 'correction'], true) && bccomp($delta, '0', 8) > 0);
+        $costedIssue = in_array($operation, ['issue_post', 'adjustment_post', 'replacement_issue', 'rental_issue', 'transfer_dispatch', 'reservation_issue', 'project_issue', 'maintenance_issue', 'workshop_issue', 'correction', 'supplier_return'], true) && bccomp($delta, '0', 8) < 0;
+        $costedReceipt = in_array($operation, ['transfer_receive', 'maintenance_return', 'workshop_return', 'sales_return', 'replacement_return', 'rental_return'], true) || (in_array($operation, ['adjustment_post', 'correction'], true) && bccomp($delta, '0', 8) > 0);
         if (! in_array($operation, ['financial_opening', 'purchase_receipt'], true) && ! $costedIssue && ! $costedReceipt) {
             app(AccountingApi::class)->requirePostingDate(now('Africa/Cairo')->toDateString());
             InventoryActions::fail('ترحيل هذا المصدر ينتظر تكامل الصرف من الأقدم أولًا وقيده المالي. افتتح المخزون من إعداد التفعيل المالي، واستلم الشراء من مساره الذري المعتمد.');
@@ -100,7 +100,7 @@ final class InventoryLedger
             }
         }
         if ($costedReceipt) {
-            if (in_array($operation, ['correction', 'maintenance_return', 'workshop_return', 'sales_return'], true)) {
+            if (in_array($operation, ['correction', 'maintenance_return', 'workshop_return', 'sales_return', 'replacement_return', 'rental_return'], true)) {
                 abort_unless($reversal !== null && isset($line['correction_amount'], $line['correction_date']), 422);
                 $amount = $line['correction_amount'];
                 $date = $line['correction_date'];

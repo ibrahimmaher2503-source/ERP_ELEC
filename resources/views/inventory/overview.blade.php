@@ -45,7 +45,7 @@
         @endif
 
         <section aria-label="إجراءات سريعة"><h2 class="mb-3 text-sm font-semibold text-slate-500">إجراءات سريعة</h2><div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            @foreach([['opening','إضافة رصيد افتتاحي','plus','أدخل كمية صنف في مستودع'],['issue','صرف من المخزون','arrow-up-tray','اخصم كمية بمستند صرف'],['transfer','تحويل بين المستودعات','arrows-right-left','انقل كمية من مستودع إلى آخر'],['count','جرد المخزون','clipboard-document-list','قارن العد الفعلي بالدفتري']] as [$k,$t,$ic,$d])
+            @foreach([['opening','إضافة رصيد افتتاحي','plus','أدخل كمية صنف في مستودع'],['issue','صرف من المخزون','arrow-up-tray','اخصم كمية بمستند صرف (عادي / بديل / إيجار)'],['transfer','تحويل بين المستودعات','arrows-right-left','انقل كمية من مستودع إلى آخر'],['count','جرد المخزون','clipboard-document-list','قارن العد الفعلي بالدفتري']] as [$k,$t,$ic,$d])
                 @if($canDoc($k))<a href="{{ route('inventory.document.create',$k) }}" wire:navigate class="inventory-action"><span class="inventory-action-icon"><flux:icon :name="$ic" class="size-5" /></span><span><strong>{{ $t }}</strong><small>{{ $d }}</small></span></a>@endif
             @endforeach
         </div></section>

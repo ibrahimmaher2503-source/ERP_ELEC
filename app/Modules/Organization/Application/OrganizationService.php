@@ -140,8 +140,14 @@ final class OrganizationService implements OrganizationApi
             throw new ContractException(ErrorCode::Forbidden, 'يلزم نطاق فرع.');
         }
 
-        return DB::table('users as u')->join('user_branch_scopes as s', 's.user_id', '=', 'u.id')
-            ->where('s.branch_id', $branch)->whereIn('u.id', $users)->pluck('u.name', 'u.id')->all();
+        return DB::table('users as u')
+            ->whereIn('u.id', $users)
+            ->where(function ($q) use ($branch) {
+                $q->whereExists(fn ($s) => $s->selectRaw('1')->from('user_branch_scopes as bs')->whereColumn('bs.user_id', 'u.id')->where('bs.branch_id', $branch))
+                    ->orWhere(fn ($a) => $a->where('u.active', true)->whereNotNull('u.email_verified_at')->whereExists(fn ($r) => $r->selectRaw('1')->from('user_roles as ur')->join('roles as ro', 'ro.id', '=', 'ur.role_id')->whereColumn('ur.user_id', 'u.id')->where('ro.code', 'Administrator')));
+            })
+            ->pluck('u.name', 'u.id')
+            ->all();
     }
 
     public function inventoryScopes(int $actor): array

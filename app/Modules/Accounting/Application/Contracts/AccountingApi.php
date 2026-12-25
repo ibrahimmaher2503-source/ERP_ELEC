@@ -6,6 +6,12 @@ interface AccountingApi
 {
     public function isActivated(): bool;
 
+    /** @return array{activated: bool, go_live_date: ?string, customer_advance_mapped: bool} */
+    public function activationStatus(): array;
+
+    /** @return array{available: bool, count: int, rate: ?string, code: ?string, treatment: ?string, reason: ?string} */
+    public function saleTaxStatus(string $date, ?int $productId = null): array;
+
     public function executiveSummary(int $actor, ?int $branch, string $from, string $to): array;
 
     /** Acquire the common posting/close gate before locking any source rows. Same transaction only. */

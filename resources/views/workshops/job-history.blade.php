@@ -74,13 +74,13 @@
                 $notes[] = 'الحالة: '.$statusLabels[$details['status']];
             }
             if (! empty($details['minutes'])) {
-                $notes[] = 'المدة: '.$details['minutes'].' دقيقة';
+                $notes[] = 'المدة: '.\App\Modules\WorkshopRepairs\Presentation\WorkshopDisplay::formatMinutes((int) $details['minutes']);
             }
             if (! empty($details['quantity'])) {
                 $notes[] = 'الكمية: '.$details['quantity'];
             }
             if (! empty($details['outcome'])) {
-                $notes[] = 'النتيجة: '.($details['outcome'] === 'passed' ? 'ناجح' : ($details['outcome'] === 'failed' ? 'فاشل' : $details['outcome']));
+                $notes[] = 'النتيجة: '.(['passed' => 'ناجح', 'failed' => 'فاشل', 'waived' => 'إعفاء مسبب'][$details['outcome']] ?? $details['outcome']);
             }
             if (! empty($details['kind'])) {
                 $notes[] = 'النوع: '.(['warranty' => 'ضمان', 'internal' => 'داخلي', 'goodwill' => 'مجاملة'][$details['kind']] ?? $details['kind']);

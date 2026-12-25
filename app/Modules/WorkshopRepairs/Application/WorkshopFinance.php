@@ -153,7 +153,8 @@ final class WorkshopFinance
             };
         }
 
-        $profit = $sellingNet !== null ? bcsub($sellingNet, $costs['supported_total'], 2) : null;
+        $profit = $sellingNet !== null && $costs['complete'] ? bcsub($sellingNet, $costs['supported_total'], 2) : null;
+        $partialProfit = $sellingNet !== null && ! $costs['complete'] ? bcsub($sellingNet, $costs['supported_total'], 2) : null;
         $cashAvailable = (bool) (($invoice && ($invoice['balance_available'] ?? false)) || ($ledger['available'] ?? false));
         $invoiceTotal = ($invoice && ($invoice['balance_available'] ?? false)) ? bcadd((string) $invoice['total'], '0', 2) : null;
         $remaining = $invoiceTotal !== null ? ($invoice['remaining'] !== null ? bcadd((string) $invoice['remaining'], '0', 2) : $invoiceTotal) : null;
@@ -171,6 +172,7 @@ final class WorkshopFinance
             'tax_amount' => $taxAmount,
             'selling_source' => $sellingSource,
             'profit' => $profit,
+            'partial_profit' => $partialProfit,
             'profit_complete' => $sellingNet !== null && $costs['complete'],
             'cash_available' => $cashAvailable,
             'invoice_total' => $invoiceTotal,

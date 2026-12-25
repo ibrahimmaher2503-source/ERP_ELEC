@@ -7,6 +7,7 @@ use App\Modules\Organization\Application\Contracts\OrganizationApi;
 use App\Modules\Parties\Application\Contracts\CustomersApi;
 use App\Modules\Parties\Application\CustomerAccess;
 use App\Modules\Sales\Application\ApproveSalesOrder;
+use App\Modules\Sales\Application\DraftTaxPreview;
 use App\Modules\Sales\Application\QuotationAccess;
 use App\Modules\Sales\Application\SalesDeliveries;
 use App\Modules\Sales\Application\SalesOrderAccess;
@@ -304,8 +305,11 @@ class SalesOrderDetailsPage extends Component
             }
         }
 
+        $amounts = DraftTaxPreview::enrich($record->calculation ?? [], (string) ($record->tax_treatment ?? 'rule'), $record->order_date?->toDateString());
+
         return view('sales.orders.details', [
             'record' => $record,
+            'amounts' => $amounts,
             'progress' => $progress,
             'commercialReview' => $record->source_type === 'direct' && $record->status === 'pending_approval'
                 ? app(SalesOrderCommercialReview::class)->evaluate($actor, $record)

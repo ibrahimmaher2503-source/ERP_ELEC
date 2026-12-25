@@ -133,12 +133,13 @@ final class WorkshopExecution
             if ($w->contract_id !== null) {
                 app(ServiceContractsApi::class)->consumeWork($actor, 'WorkshopRepairs', $job);
             }
-            $doc = app(OfficialDocuments::class)->issue($actor, 'workshop_report', (string) $job, 1, now('Africa/Cairo')->toDateString(), ['title' => 'تقرير إصلاح واختبار معدة', 'fields' => ['أمر الإصلاح' => $w->number, 'العميل' => $w->customer_name, 'التشخيص' => $w->diagnosis, 'الحالة النهائية' => $finalCondition, 'الأعطال المتبقية' => $remainingFaults], 'columns' => ['الفحص', 'النتيجة', 'الملاحظات'], 'rows' => DB::table('workshop_tests')->where('job_id', $job)->orderBy('id')->get()->map(fn ($r) => [$r->name, $r->outcome, $r->results])->all(), 'totals' => []]);
+            $outcomeLabels = ['passed' => 'ناجح', 'failed' => 'فاشل', 'waived' => 'إعفاء مسبب'];
+            $doc = app(OfficialDocuments::class)->issue($actor, 'workshop_report', (string) $job, 1, now('Africa/Cairo')->toDateString(), ['title' => 'تقرير إصلاح واختبار معدة', 'fields' => ['أمر الإصلاح' => $w->number, 'العميل' => $w->customer_name, 'التشخيص' => $w->diagnosis, 'الحالة النهائية' => $finalCondition, 'الأعطال المتبقية' => $remainingFaults], 'columns' => ['الفحص', 'النتيجة', 'الملاحظات'], 'rows' => DB::table('workshop_tests')->where('job_id', $job)->orderBy('id')->get()->map(fn ($r) => [$r->name, $outcomeLabels[$r->outcome] ?? $r->outcome, $r->results])->all(), 'totals' => []]);
             DB::table('workshop_verifications')->insert(['job_id' => $job, 'verified_by' => $actor, 'final_condition' => $finalCondition, 'remaining_faults' => $remainingFaults, 'document_id' => $doc['id']]);
             $a->touch($actor, $w, 'job.verified', ['document_id' => $doc['id'], 'self_approved' => $selfApproved], ['status' => 'verified']);
             $i = DB::table('workshop_intakes')->lockForUpdate()->find($w->intake_id);
             DB::table('workshop_intakes')->where('id', $i->id)->update(['status' => 'ready', 'version' => $i->version + 1, 'updated_at' => now()]);
-            $a->custody($actor, $i, $i->location, 'ready', 'تحقق فني مستقل', (string) Str::uuid(), $finalCondition);
+            $a->custody($actor, $i, $i->location, 'ready', $selfApproved ? 'تحقق فني (اعتماد ذاتي موثّق)' : 'تحقق فني مستقل', (string) Str::uuid(), $finalCondition);
         }, 5);
     }
 

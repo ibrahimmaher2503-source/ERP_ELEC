@@ -5,7 +5,7 @@
     $descriptions = [
         'serials' => 'تتبع كل رقم مسلسل: حالته ومكانه وسجل حركته.',
         'isolations' => 'كميات معزولة عن المتاح (تالف أو تحت الفحص). الرصيد الفعلي ثابت، والإفراج إجراء مسجل مستقل.',
-        'corrections' => 'تصحيح حركة مرحّلة بحركة عكسية مرتبطة بها؛ لا تعديل مباشر للأرصدة أو للحركات.',
+        'corrections' => 'تصحيح حركة مرحّلة بحركة عكسية مرتبطة بها، أو تسجيل إرجاع بديل/إيجار سبق صرفه؛ لا تعديل مباشر للأرصدة أو للحركات.',
     ];
     $serialStates = ['available' => ['متاح', 'success'], 'reserved' => ['محجوز', 'info'], 'unavailable' => ['معزول', 'warning'], 'transit' => ['قيد النقل', 'info'], 'issued' => ['مصروف', 'neutral']];
     $hasFilters = $search !== '' || $warehouse !== '';
@@ -18,13 +18,13 @@
 
     @if($screen!=='serials' && $canExecute)
     <details class="rounded-xl border border-blue-100 bg-white" @if($errors->any() || $form['source_movement_id'] !== '') open @endif>
-        <summary class="cursor-pointer p-4 text-sm font-semibold text-blue-800">{{ $screen==='isolations' ? 'تسجيل عزل كمية من مخزون متاح' : 'تسجيل طلب تصحيح مرتبط بالحركة الأصلية' }}</summary>
+        <summary class="cursor-pointer p-4 text-sm font-semibold text-blue-800">{{ $screen==='isolations' ? 'تسجيل عزل كمية من مخزون متاح' : 'تسجيل طلب تصحيح أو إرجاع بديل / إيجار مرتبط بالحركة الأصلية' }}</summary>
         <form wire:submit="execute" class="grid gap-4 p-4 pt-0 sm:grid-cols-2">
-            <div><flux:input label="ابحث عن حركة المصدر برقمها أو اسم الصنف أو رمزه" wire:model.live.debounce.300ms="sourceSearch" /><flux:select class="mt-2" label="حركة المصدر" wire:model="form.source_movement_id"><option value="">اختر الحركة</option>@foreach($sources as $source)<option value="{{ $source->id }}">#{{ $source->id }} · {{ $source->product_name }} ({{ $source->sku }}) · {{ D::qty($source->quantity) }} · {{ $wName($source->warehouse_id) }}</option>@endforeach</flux:select></div>
+            <div><flux:input label="ابحث عن حركة المصدر برقمها أو اسم الصنف أو رمزه" wire:model.live.debounce.300ms="sourceSearch" /><flux:select class="mt-2" label="حركة المصدر" wire:model="form.source_movement_id"><option value="">اختر الحركة</option>@foreach($sources as $source)<option value="{{ $source->id }}">#{{ $source->id }} · {{ D::operation($source->operation) }} · {{ $source->product_name }} ({{ $source->sku }}) · {{ D::qty($source->quantity) }} · {{ $wName($source->warehouse_id) }}</option>@endforeach</flux:select></div>
             <flux:input label="الكمية" inputmode="decimal" wire:model="form.quantity" required />
             <flux:textarea label="السبب الإلزامي" wire:model="form.reason" required rows="2" />
             <flux:textarea label="المسلسلات — رقم في كل سطر (للأصناف المسلسلة فقط)" wire:model="form.serials" rows="2" />
-            <div class="sm:col-span-2"><p class="mb-3 text-sm text-slate-600">{{ $screen==='isolations' ? 'العزل لا يغيّر الرصيد الفعلي، ويخفض المتاح فقط. الإفراج إجراء مستقل مسجل ولا يحدث تلقائيًا.' : 'تفويض التصحيح ونطاق المستودع مطلوبان. أي أثر مالي إلزامي غير متاح يبقي الطلب معلقًا دون ترحيل مخزون.' }}</p><flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:confirm="تسجيل هذا الإجراء؟ لا يمكن تعديل السجل بعد التنفيذ.">تنفيذ وتسجيل الإجراء</flux:button></div>
+            <div class="sm:col-span-2"><p class="mb-3 text-sm text-slate-600">{{ $screen==='isolations' ? 'العزل لا يغيّر الرصيد الفعلي، ويخفض المتاح فقط. الإفراج إجراء مستقل مسجل ولا يحدث تلقائيًا.' : 'لاختيار حركة «صرف بديل» أو «صرف إيجار» سيُسجَّل إرجاع كامل أو جزئي وإعادة الرصيد للمتاح دون اشتراط خلو الحركات اللاحقة. تفويض التصحيح ونطاق المستودع مطلوبان.' }}</p><flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:confirm="تسجيل هذا الإجراء؟ لا يمكن تعديل السجل بعد التنفيذ.">تنفيذ وتسجيل الإجراء</flux:button></div>
         </form>
     </details>
     @endif

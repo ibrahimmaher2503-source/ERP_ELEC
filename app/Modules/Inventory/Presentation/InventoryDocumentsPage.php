@@ -32,6 +32,9 @@ final class InventoryDocumentsPage extends Component
     #[Url(except: '')]
     public string $status = '';
 
+    #[Url(except: '')]
+    public string $purpose = '';
+
     public function mount(string $kind = 'transfer'): void
     {
         abort_unless(isset(InventoryDocuments::KINDS[$kind]), 404);
@@ -43,7 +46,7 @@ final class InventoryDocumentsPage extends Component
         if ($property === 'warehouse' && $this->warehouse === '') {
             $this->direction = '';
         }
-        if (in_array($property, ['search', 'warehouse', 'direction', 'status'], true)) {
+        if (in_array($property, ['search', 'warehouse', 'direction', 'status', 'purpose'], true)) {
             $this->resetPage();
         }
     }
@@ -68,6 +71,10 @@ final class InventoryDocumentsPage extends Component
             } else {
                 $base->where(fn ($q) => $q->where('warehouse_id', $warehouse)->orWhere('destination_id', $warehouse));
             }
+        }
+
+        if ($this->kind === 'issue' && isset(InventoryDocuments::ISSUE_PURPOSES[$this->purpose])) {
+            $base->where('issue_purpose', $this->purpose);
         }
 
         $counts = (clone $base)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');

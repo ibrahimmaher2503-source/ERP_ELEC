@@ -5,13 +5,13 @@
             <dl class="grid gap-4 sm:grid-cols-3"><div><dt>المستلم</dt><dd>{{ $handover->recipient }}</dd></div><div><dt>الحالة عند التسليم</dt><dd>{{ $handover->final_condition }}</dd></div><div><dt>وقت التسليم</dt><dd>{{ \Carbon\CarbonImmutable::parse($handover->delivered_at)->setTimezone('Africa/Cairo')->format('Y-m-d H:i') }}</dd></div></dl>
             @if($access->allows(auth()->id(),$w->branch_id,'document_view'))<flux:button class="mt-4" icon="arrow-down-tray" :href="route('workshops.official',[$w->id,'delivery',$handover->id])">محضر التسليم PDF</flux:button>@endif
         @empty
-            @if(!in_array($w->status,['verified','rejected']))<p class="workshop-hint">التسليم متاح بعد التحقق الفني المستقل، أو في مسار الإعادة دون إصلاح. الحالة الحالية: @include('workshops.status',['status'=>$w->status])</p>@endif
+            @if(!in_array($w->status,['verified','rejected']))<p class="workshop-hint">التسليم متاح بعد التحقق الفني المعتمد، أو في مسار الإعادة دون إصلاح. الحالة الحالية: @include('workshops.status',['status'=>$w->status])</p>@endif
             @if($w->status==='rejected')<p class="workshop-hint">سجّل الإعادة دون إصلاح مع حالة المعدة وسبب الإعادة، وراجع القرار الفني وقرار العميل في سجل الأمر.</p><flux:button class="mt-3" :href="route('workshops.jobs.show',['job'=>$w->id,'tab'=>'testing'])" wire:navigate>مراجعة القرار الفني</flux:button>@endif
         @endforelse
     </x-ui.panel>
     @if(in_array($w->status,['verified','rejected'])&&$access->allows(auth()->id(),$w->branch_id,'deliver'))
         @if($w->status==='verified'&&in_array($w->billing_mode,['billable','partial'])&&!$invoice)
-            <div class="workshop-next"><div><h2>أحل الإصلاح للفوترة قبل التسليم</h2><p>يلزم إنشاء مسودة الفاتورة من العرض المقبول. التحصيل ليس شرطًا لتسليم المعدة.</p></div><flux:button variant="primary" :href="route('workshops.jobs.show',['job'=>$w->id,'tab'=>'billing'])" wire:navigate>إحالة الفوترة</flux:button></div>
+            <div class="workshop-next"><div><h2>أحل الإصلاح للفوترة قبل التسليم</h2><p>{{ ! ($financialActivation['activated'] ?? false) ? 'الترحيل المالي مغلق حاليًا؛ الفوترة والتسليم معلّقان لحين تفعيل النظام المالي وتحديد تاريخ التشغيل الفعلي.' : 'يلزم إنشاء مسودة الفاتورة من العرض المقبول. التحصيل ليس شرطًا لتسليم المعدة.' }}</p></div><flux:button variant="primary" :href="route('workshops.jobs.show',['job'=>$w->id,'tab'=>'billing'])" wire:navigate>إحالة الفوترة</flux:button></div>
         @else
             <x-ui.panel><form wire:submit="deliver" class="space-y-5">
                 <h2 class="text-lg font-semibold">بيانات التسليم الفعلي</h2>
@@ -42,7 +42,13 @@
             </div>
         @elseif(in_array($w->status,['verified','delivered']) || ($cancellation && bccomp((string)$cancellation->fee_amount,'0',2)>0))
             @if($access->allows(auth()->id(),$w->branch_id,'billing_request'))
-                <form wire:submit="requestInvoice" class="space-y-4"><p class="workshop-hint">{{ $cancellation ? 'توجد رسوم تشخيص/إلغاء متفق عليها بدون فاتورة حتى الآن. يمكنك إنشاء مسودة فاتورة الرسوم ثم ترحيلها وتطبيق العربون أو التحصيل عليها.' : 'لم تنشأ فاتورة لهذا الإصلاح. ستنشأ مسودة مرتبطة بالعرض المقبول، دون إعادة إدخال الأسعار.' }}</p><div class="grid gap-4 sm:grid-cols-2"><flux:input type="date" label="تاريخ الفاتورة المطابق للضريبة المعتمدة" wire:model="invoiceDate"/><flux:input type="date" label="تاريخ الاستحقاق" wire:model="dueDate"/></div><flux:button type="submit" variant="primary" wire:loading.attr="disabled">{{ $cancellation ? 'إنشاء مسودة فاتورة رسوم الإلغاء' : 'إنشاء مسودة فاتورة الإصلاح' }}</flux:button></form>
+                @if(! ($financialActivation['activated'] ?? false))
+                    <flux:callout variant="warning" icon="exclamation-triangle" class="mb-4">
+                        <flux:callout.heading>الترحيل المالي مغلق حاليًا</flux:callout.heading>
+                        <flux:callout.text>لا يمكن إنشاء مسودة فاتورة الإصلاح قبل تفعيل النظام المالي وتحديد تاريخ التشغيل الفعلي.@if($canViewAccountingSetup ?? false) <a href="{{ route('accounting.setup') }}" wire:navigate class="font-semibold underline">فتح إعداد التفعيل المالي</a>@endif</flux:callout.text>
+                    </flux:callout>
+                @endif
+                <form wire:submit="requestInvoice" class="space-y-4"><p class="workshop-hint">{{ $cancellation ? 'توجد رسوم تشخيص/إلغاء متفق عليها بدون فاتورة حتى الآن. يمكنك إنشاء مسودة فاتورة الرسوم ثم ترحيلها وتطبيق العربون أو التحصيل عليها.' : 'لم تنشأ فاتورة لهذا الإصلاح. ستنشأ مسودة مرتبطة بالعرض المقبول، دون إعادة إدخال الأسعار.' }}</p><div class="grid gap-4 sm:grid-cols-2"><flux:input type="date" label="تاريخ الفاتورة المطابق للضريبة المعتمدة" wire:model="invoiceDate" :disabled="! ($financialActivation['activated'] ?? false)"/><flux:input type="date" label="تاريخ الاستحقاق" wire:model="dueDate" :disabled="! ($financialActivation['activated'] ?? false)"/></div><flux:button type="submit" variant="primary" :disabled="! ($financialActivation['activated'] ?? false)" wire:loading.attr="disabled">{{ ! ($financialActivation['activated'] ?? false) ? 'غير متاح قبل التفعيل المالي' : ($cancellation ? 'إنشاء مسودة فاتورة رسوم الإلغاء' : 'إنشاء مسودة فاتورة الإصلاح') }}</flux:button></form>
             @else
                 <p class="workshop-hint">تبدأ إحالة الفوترة بعد التحقق الفني أو الإلغاء برسوم، وينفذها المفوض بإحالة الفواتير.</p>
             @endif
