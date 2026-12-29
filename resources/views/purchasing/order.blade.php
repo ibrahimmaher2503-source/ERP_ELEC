@@ -203,8 +203,10 @@
                                 </div>
 
                                 <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                    @php($selectedPoProduct = !empty($line['product_id']) ? collect($products)->firstWhere('id', (int) $line['product_id']) : null)
-                                    @php($poKaOptions = array_values(array_filter((array) ($selectedPoProduct['breaking_capacities'] ?? []))))
+                                    @php
+                                        $selectedPoProduct = ! empty($line['product_id']) ? collect($products)->firstWhere('id', (int) $line['product_id']) : null;
+                                        $poKaOptions = array_values(array_filter((array) ($selectedPoProduct['breaking_capacities'] ?? [])));
+                                    @endphp
                                     <flux:input wire:model="form.lines.{{ $i }}.spec_model" label="الطرازات / الموديل" placeholder="مثال: MCCB-3P-100A" maxlength="200" />
                                     <flux:input wire:model="form.lines.{{ $i }}.spec_type" label="النوع / الأقطاب" placeholder="مثال: ثلاثي 3P / هوائي / حراري" maxlength="200" />
                                     <flux:input wire:model="form.lines.{{ $i }}.spec_ampere" label="الأمبير" placeholder="مثال: 100 A" maxlength="120" />

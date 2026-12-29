@@ -121,7 +121,9 @@
                                 <flux:input label="{{ $qtyLabel }}" wire:model="form.lines.{{ $i }}.quantity" inputmode="decimal" required />
                                 <flux:button icon="trash" variant="danger" wire:click="removeLine({{ $i }})" aria-label="حذف السطر" />
                             </div>
-                            @php($invKaOptions = array_values(array_filter((array) ($picked['breaking_capacities'] ?? []))))
+                            @php
+                                $invKaOptions = array_values(array_filter((array) ($picked['breaking_capacities'] ?? [])));
+                            @endphp
                             @if($invKaOptions !== [])
                                 <div class="mt-3 max-w-xs">
                                     <flux:select label="سعة القطع (kA) *" wire:model.live="form.lines.{{ $i }}.breaking_capacity" required>
