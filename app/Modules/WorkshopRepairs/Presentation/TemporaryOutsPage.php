@@ -70,6 +70,26 @@ final class TemporaryOutsPage extends Component
         'notes' => '',
     ];
 
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedKindFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedOverdueOnly(): void
+    {
+        $this->resetPage();
+    }
+
     public function mount(): void
     {
         $actor = auth()->id();

@@ -9,6 +9,7 @@
             @endif
         </x-slot:actions>
     </x-page.heading>
+    <x-ui.validation-summary />
     @if (session('status'))<flux:callout variant="success" class="erp-feedback--success" role="status">{{ session('status') }}</flux:callout>@endif
 
     @if ($catalogOnly)
@@ -23,7 +24,7 @@
                                 @foreach ($permissions as $permission)
                                     <div wire:key="catalog-permission-{{ $permission->code }}" class="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-slate-100 p-3">
                                         <div class="min-w-0"><p class="text-sm font-medium">{{ $permission->label }}</p><p class="mt-1 break-all text-xs text-slate-500"><bdi>{{ $permission->code }}</bdi></p></div>
-                                        <span @class(['shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold', 'bg-blue-50 text-blue-700' => $permission->scope === 'company', 'bg-emerald-50 text-emerald-800' => $permission->scope === 'branch', 'bg-violet-50 text-violet-800' => $permission->scope === 'warehouse'])>{{ ['company' => 'الشركة', 'branch' => 'الفرع', 'warehouse' => 'المخزن'][$permission->scope] }}</span>
+                                        <span @class(['shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold', 'bg-blue-50 text-blue-700' => $permission->scope === 'company', 'bg-emerald-50 text-emerald-800' => $permission->scope === 'branch', 'bg-violet-50 text-violet-800' => $permission->scope === 'warehouse'])>{{ ['company' => 'الشركة', 'branch' => 'الفرع', 'warehouse' => 'المخزن'][$permission->scope] ?? $permission->scope }}</span>
                                     </div>
                                 @endforeach
                             </div>

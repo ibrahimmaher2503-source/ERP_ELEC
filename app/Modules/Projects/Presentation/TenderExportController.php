@@ -15,21 +15,30 @@ final class TenderExportController
     public function __invoke(string $format)
     {
         abort_unless(in_array($format, ['xlsx', 'pdf']), 404);
+        $filters = request()->validate([
+            'status' => 'nullable|string|max:40',
+            'category' => 'nullable|string|max:40',
+            'search' => 'nullable|string|max:150',
+            'upcoming' => 'nullable',
+        ]);
         $actor = auth()->id();
         $a = app(TenderAccess::class);
         abort_unless($a->branches($actor, 'export'), 403);
         $q = $a->query($actor, 'report')->whereIn('branch_id', array_column($a->branches($actor, 'export'), 'id'));
         foreach (['status', 'category'] as $key) {
-            if (request($key)) {
-                $q->where($key, request($key));
+            if (! empty($filters[$key])) {
+                $q->where($key, $filters[$key]);
             }
         }
-        if (request('search')) {
-            $q->where(fn ($q) => $q->where('title', 'ilike', '%'.mb_substr(request('search'), 0, 150).'%')->orWhere('number', 'ilike', '%'.mb_substr(request('search'), 0, 150).'%')->orWhere('issuer', 'ilike', '%'.mb_substr(request('search'), 0, 150).'%')->orWhere('customer_name', 'ilike', '%'.mb_substr(request('search'), 0, 150).'%'));
+        if (! empty($filters['search'])) {
+            $search = mb_substr((string) $filters['search'], 0, 150);
+            $q->where(fn ($q) => $q->where('title', 'ilike', '%'.$search.'%')->orWhere('number', 'ilike', '%'.$search.'%')->orWhere('issuer', 'ilike', '%'.$search.'%')->orWhere('customer_name', 'ilike', '%'.$search.'%'));
         }
         if (request()->boolean('upcoming')) {
             $q->whereNotIn('status', ['awarded', 'lost', 'cancelled', 'no_bid', 'withdrawn'])->whereRaw("(deadlines->>'final_at')::timestamptz BETWEEN ? AND ?", [now(), now()->addDays(14)]);
         }
+        $categoryLabels = ['supply' => 'توريد', 'project' => 'تركيب ومشروعات', 'service' => 'صيانة وخدمات', 'mixed' => 'مختلط'];
+        $statusLabels = ['identified' => 'مرصودة', 'under_review' => 'قيد الدراسة', 'no_bid' => 'عدم المشاركة', 'preparing_technical' => 'إعداد فني', 'preparing_financial' => 'إعداد مالي', 'internal_approval' => 'اعتماد داخلي', 'submitted' => 'مقدمة', 'awaiting_result' => 'انتظار النتيجة', 'negotiating' => 'تفاوض', 'awarded' => 'ترسية', 'lost' => 'خاسرة', 'cancelled' => 'ملغاة', 'withdrawn' => 'انسحاب'];
         $rows = [];
         foreach ($q->orderBy('id')->limit(1000)->get() as $t) {
             $can = $a->allows($actor, $t->branch_id, 'financial_view');
@@ -37,7 +46,9 @@ final class TenderExportController
             $f = $can && $sub ? DB::table('project_tender_financial')->find($sub->financial_id) : null;
             $result = $can ? DB::table('project_tender_results')->where('tender_id', $t->id)->orderByDesc('id')->first() : null;
             $guarantees = $can ? DB::table('project_tender_guarantees as g')->where('tender_id', $t->id)->whereNotExists(fn ($q) => $q->selectRaw('1')->from('project_tender_guarantee_events as e')->whereColumn('e.guarantee_id', 'g.id'))->orderBy('expires_on')->get() : collect();
-            $rows[] = ['number' => $t->number, 'reference' => $t->external_reference, 'title' => $t->title, 'issuer' => $t->issuer, 'customer' => $t->customer_name ?? 'جهة محتملة', 'category' => $t->category, 'status' => $t->status, 'deadline' => CarbonImmutable::parse(json_decode($t->deadlines, true)['final_at'])->tz('Africa/Cairo')->format('Y-m-d H:i P'), 'submitted_value' => $f?->total ?? 'غير متاح', 'award' => $result?->award_amount ?? 'غير متاح', 'converted' => (string) DB::table('project_tender_handoffs')->where('tender_id', $t->id)->count(), 'guarantees' => $can ? $guarantees->map(fn ($g) => $g->reference.' '.$g->amount.' EGP '.$g->expires_on)->implode(' / ') : 'غير مصرح'];
+            $deadlines = json_decode((string) ($t->deadlines ?? '{}'), true);
+            $finalAt = is_array($deadlines) ? ($deadlines['final_at'] ?? null) : null;
+            $rows[] = ['number' => $t->number, 'reference' => $t->external_reference, 'title' => $t->title, 'issuer' => $t->issuer, 'customer' => $t->customer_name ?? 'جهة محتملة', 'category' => $categoryLabels[$t->category] ?? $t->category, 'status' => $statusLabels[$t->status] ?? $t->status, 'deadline' => $finalAt ? CarbonImmutable::parse($finalAt)->tz('Africa/Cairo')->format('Y-m-d H:i P') : '—', 'submitted_value' => $f?->total ?? 'غير متاح', 'award' => $result?->award_amount ?? 'غير متاح', 'converted' => (string) DB::table('project_tender_handoffs')->where('tender_id', $t->id)->count(), 'guarantees' => $can ? $guarantees->map(fn ($g) => $g->reference.' '.$g->amount.' EGP '.$g->expires_on)->implode(' / ') : 'غير مصرح'];
         }
         $headers = ['number' => 'الرقم', 'reference' => 'مرجع الجهة', 'title' => 'العنوان', 'issuer' => 'الجهة', 'customer' => 'العميل', 'category' => 'الفئة', 'status' => 'الحالة', 'deadline' => 'الموعد بالقاهرة', 'submitted_value' => 'العطاء المقدم EGP', 'award' => 'الترسية EGP', 'converted' => 'تحويلات', 'guarantees' => 'ضمانات قائمة وانتهاؤها، تتبع تشغيلي'];
         if ($format === 'xlsx') {

@@ -280,7 +280,7 @@
                         </div>
                         <div class="flex justify-between gap-2">
                             <dt class="text-slate-500">وقت الاعتماد</dt>
-                            <dd class="tabular-nums"><bdi>{{ \Carbon\CarbonImmutable::parse($orderIssue->approved_at)->timezone('Africa/Cairo')->format('Y/m/d H:i') }}</bdi></dd>
+                            <dd class="tabular-nums"><bdi>{{ $orderIssue->approved_at ? \Carbon\CarbonImmutable::parse($orderIssue->approved_at)->timezone('Africa/Cairo')->format('Y/m/d H:i') : '—' }}</bdi></dd>
                         </div>
                     </dl>
                 @endif

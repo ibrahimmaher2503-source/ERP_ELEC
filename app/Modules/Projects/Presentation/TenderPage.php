@@ -178,12 +178,14 @@ final class TenderPage extends Component
 
     public function advanceState(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderActions::class)->transition(auth()->id(), $this->tenderId, $this->version, $this->state, $this->reason);
         $this->reload();
     }
 
     public function saveEvent(): void
     {
+        abort_unless($this->tenderId, 422);
         $dates = $this->form['deadlines'];
         foreach ($dates as &$v) {
             $v = $this->local((string) ($v ?? ''));
@@ -193,6 +195,7 @@ final class TenderPage extends Component
 
     public function saveAttachment(): void
     {
+        abort_unless($this->tenderId, 422);
         $this->validate([
             'uploadTitle' => ['required', 'string', 'max:200'],
             'uploadClassification' => ['required', 'in:general,technical,financial,submission,award,guarantee,addendum'],
@@ -212,60 +215,72 @@ final class TenderPage extends Component
 
     public function loadTechnical(): void
     {
+        abort_unless($this->tenderId, 422);
         $t = $this->row();
         app(TenderAccess::class)->authorize(auth()->id(), $t->branch_id, 'technical_manage');
         if ($t->technical_id) {
-            $this->technical = json_decode(DB::table('project_tender_technical')->find($t->technical_id)->snapshot, true);
-            $this->technical['documents'] = array_column($this->technical['documents'], 'id');
+            $rev = DB::table('project_tender_technical')->find($t->technical_id);
+            abort_unless($rev, 409);
+            $this->technical = json_decode($rev->snapshot, true) ?? [];
+            $this->technical['documents'] = array_column($this->technical['documents'] ?? [], 'id');
         }
     }
 
     public function saveTechnical(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderBids::class)->technical(auth()->id(), $this->tenderId, $this->version, $this->technical);
         $this->reload();
     }
 
     public function prepareFinancial(): void
     {
+        abort_unless($this->tenderId, 422);
         $t = $this->row();
         app(TenderAccess::class)->authorize(auth()->id(), $t->branch_id, 'financial_manage');
         app(TenderAccess::class)->authorize(auth()->id(), $t->branch_id, 'financial_view');
         abort_unless($t->technical_id, 409);
-        $snapshot = json_decode(DB::table('project_tender_technical')->find($t->technical_id)->snapshot, true);
-        $this->financial['lines'] = array_map(fn ($r) => ['unit_cost' => '0', 'selling_price' => '0', 'cost_reference' => '', 'price_reference' => ''], $snapshot['lines']);
-        if ($t->financial_id) {
-            $s = json_decode(DB::table('project_tender_financial')->find($t->financial_id)->snapshot, true);
+        $techRev = DB::table('project_tender_technical')->find($t->technical_id);
+        abort_unless($techRev, 409);
+        $snapshot = json_decode($techRev->snapshot, true) ?? [];
+        $this->financial['lines'] = array_map(fn ($r) => ['unit_cost' => '0', 'selling_price' => '0', 'cost_reference' => '', 'price_reference' => ''], $snapshot['lines'] ?? []);
+        if ($t->financial_id && ($finRev = DB::table('project_tender_financial')->find($t->financial_id))) {
+            $s = json_decode($finRev->snapshot, true) ?? [];
             $this->financial = array_intersect_key($s, $this->financial);
         }
     }
 
     public function saveFinancial(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderBids::class)->financial(auth()->id(), $this->tenderId, $this->version, $this->financial);
         $this->reload();
     }
 
     public function approveTechnical(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderBids::class)->approve(auth()->id(), $this->tenderId, $this->version, 'technical', $this->reason);
         $this->reload();
     }
 
     public function approveFinancial(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderBids::class)->approve(auth()->id(), $this->tenderId, $this->version, 'financial', $this->reason);
         $this->reload();
     }
 
     public function issue(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderBids::class)->issue(auth()->id(), $this->tenderId, $this->version);
         $this->reload();
     }
 
     public function submitBid(): void
     {
+        abort_unless($this->tenderId, 422);
         $d = $this->submission;
         $d['submitted_at'] = $this->local((string) ($d['submitted_at'] ?? ''));
         app(TenderBids::class)->submit(auth()->id(), $this->tenderId, $this->version, $this->submissionKey, $d);
@@ -274,18 +289,21 @@ final class TenderPage extends Component
 
     public function saveResult(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderAwards::class)->result(auth()->id(), $this->tenderId, $this->version, $this->result);
         $this->reload();
     }
 
     public function saveGuarantee(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderAwards::class)->guarantee(auth()->id(), $this->tenderId, $this->version, $this->guarantee);
         $this->reload();
     }
 
     public function settleGuarantee(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderAwards::class)->settleGuarantee(auth()->id(), $this->tenderId, $this->version, (int) $this->guaranteeId, $this->guaranteeStatus, $this->reason, (int) $this->eventDocument);
         $this->reload();
     }
@@ -306,33 +324,41 @@ final class TenderPage extends Component
 
     public function approvePlan(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderAwards::class)->approve(auth()->id(), $this->tenderId, $this->version, (int) $this->planId, $this->reason);
         $this->reload();
     }
 
     public function convert(): void
     {
+        abort_unless($this->tenderId, 422);
         app(TenderAwards::class)->convert(auth()->id(), $this->tenderId, $this->version, (int) $this->planId);
         $this->reload();
     }
 
     public function prepareSales(): void
     {
+        abort_unless($this->tenderId, 422);
         $t = $this->row();
         app(TenderAccess::class)->authorize(auth()->id(), $t->branch_id, 'handoff');
         app(TenderAccess::class)->authorize(auth()->id(), $t->branch_id, 'financial_view');
         abort_unless($t->financial_id, 409);
-        $s = json_decode(DB::table('project_tender_financial')->find($t->financial_id)->snapshot, true);
-        $this->sales['lines'] = array_map(fn ($r) => ['product_id' => $r['product_id'] ?? '', 'unit_id' => $r['unit_id'] ?? ''], $s['lines']);
+        $finRev = DB::table('project_tender_financial')->find($t->financial_id);
+        abort_unless($finRev, 409);
+        $s = json_decode($finRev->snapshot, true) ?? [];
+        $this->sales['lines'] = array_map(fn ($r) => ['product_id' => $r['product_id'] ?? '', 'unit_id' => $r['unit_id'] ?? ''], $s['lines'] ?? []);
     }
 
     public function template()
     {
+        abort_unless($this->tenderId, 422);
+
         return response()->download(app(TenderBoq::class)->template(auth()->id(), $this->tenderId), 'tender-boq-template.xlsx', ['Cache-Control' => 'private, no-store'])->setPrivate()->deleteFileAfterSend();
     }
 
     public function importBoq(): void
     {
+        abort_unless($this->tenderId, 422);
         $this->validate([
             'boq' => ['required', 'file', 'extensions:xlsx', 'max:10240'],
         ]);

@@ -131,8 +131,8 @@ class ProductFormPage extends Component
         if ($this->productId !== null) {
             return;
         }
-        $cat = ! empty($this->form['category_id']) ? Category::find($this->form['category_id']) : null;
-        $brand = ! empty($this->form['brand_id']) ? Brand::find($this->form['brand_id']) : null;
+        $cat = ctype_digit((string) ($this->form['category_id'] ?? '')) ? Category::find((int) $this->form['category_id']) : null;
+        $brand = ctype_digit((string) ($this->form['brand_id'] ?? '')) ? Brand::find((int) $this->form['brand_id']) : null;
         $prefixParts = [];
         if ($cat && $cat->code) {
             $cleanCat = preg_replace('/^DEMO(-EG)?-CAT-/', '', $cat->code);
@@ -158,8 +158,8 @@ class ProductFormPage extends Component
 
     public function composeSuggestedName(): void
     {
-        $cat = ! empty($this->form['category_id']) ? Category::find($this->form['category_id']) : null;
-        $brand = ! empty($this->form['brand_id']) ? Brand::find($this->form['brand_id']) : null;
+        $cat = ctype_digit((string) ($this->form['category_id'] ?? '')) ? Category::find((int) $this->form['category_id']) : null;
+        $brand = ctype_digit((string) ($this->form['brand_id'] ?? '')) ? Brand::find((int) $this->form['brand_id']) : null;
         $parts = array_filter([
             $cat?->name,
             $brand?->name,

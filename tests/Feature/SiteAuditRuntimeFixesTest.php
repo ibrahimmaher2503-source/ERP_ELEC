@@ -7,6 +7,9 @@ use App\Modules\Attendance\Presentation\AttendancePage;
 use App\Modules\Organization\Application\PermissionAccess;
 use App\Modules\Organization\Application\SyncAdministratorPermissions;
 use App\Modules\Organization\Domain\Company;
+use App\Modules\Organization\Presentation\RolesPage;
+use App\Modules\Parties\Domain\Customer;
+use App\Modules\Products\Presentation\ProductFormPage;
 use App\Modules\Projects\Application\TenderActions;
 use App\Modules\Projects\Presentation\TenderPage;
 use App\Modules\Sales\Domain\Quotation;
@@ -14,10 +17,13 @@ use App\Modules\Sales\Domain\QuotationTerm;
 use App\Modules\Sales\Presentation\QuotationDetailsPage;
 use App\Modules\Sales\Presentation\QuotationFormPage;
 use App\Modules\Sales\Presentation\SalesOrderFormPage;
+use App\Modules\WorkshopRepairs\Application\WorkshopActions;
+use App\Modules\WorkshopRepairs\Presentation\TemporaryOutsPage;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 final class SiteAuditRuntimeFixesTest extends TestCase
@@ -203,5 +209,151 @@ final class SiteAuditRuntimeFixesTest extends TestCase
         Livewire::test(AttendancePage::class)
             ->call('import')
             ->assertHasErrors(['file']);
+    }
+
+    public function test_tender_export_rejects_array_filters_and_exports_arabic_labels(): void
+    {
+        $admin = $this->makeAdmin();
+        $branchId = $this->makeBranch();
+        $this->actingAs($admin);
+
+        app(TenderActions::class)->save($admin->id, null, 0, (string) Str::uuid(), [
+            'external_reference' => 'EXP-AUD-'.Str::upper(Str::random(6)),
+            'title' => 'مناقصة تصدير عربية',
+            'description' => 'وصف اختباري',
+            'issuer' => 'هيئة الكهرباء',
+            'customer_id' => null,
+            'category' => 'supply',
+            'branch_id' => $branchId,
+            'responsible_id' => $admin->id,
+            'published_on' => now('Africa/Cairo')->toDateString(),
+            'requirements' => 'متطلبات',
+            'deadlines' => array_replace(array_fill_keys(TenderActions::DATES, ''), [
+                'final_at' => now('Africa/Cairo')->addDays(7)->toIso8601String(),
+            ]),
+        ]);
+
+        $this->get('/tenders/exports/xlsx?search[]=bad')
+            ->assertSessionHasErrors(['search']);
+
+        $response = $this->get('/tenders/exports/xlsx');
+        $response->assertOk();
+        $file = $response->baseResponse->getFile()->getPathname();
+        $sheet = IOFactory::load($file)->getActiveSheet();
+        $values = $sheet->toArray();
+        $flat = implode(' ', array_merge(...$values));
+        self::assertStringContainsString('توريد', $flat);
+        self::assertStringContainsString('مرصودة', $flat);
+    }
+
+    public function test_workshop_export_localizes_status_billing_and_technician_name(): void
+    {
+        $admin = $this->makeAdmin();
+        $branchId = $this->makeBranch();
+        $this->actingAs($admin);
+
+        $workshopId = app(WorkshopActions::class)->saveWorkshop($admin->id, null, 0, [
+            'code' => 'WS-AUD-'.Str::upper(Str::random(4)),
+            'name' => 'ورشة تصدير المراجعة',
+            'specialty' => 'قواطع',
+            'branch_id' => $branchId,
+            'supervisor_id' => $admin->id,
+            'warehouse_id' => null,
+            'capacity' => 5,
+            'schedule' => [['day' => 0, 'start' => '09:00', 'end' => '17:00']],
+            'active' => true,
+        ]);
+        $wsVersion = (int) DB::table('workshops')->where('id', $workshopId)->value('version');
+        app(WorkshopActions::class)->member($admin->id, $workshopId, $wsVersion, $admin->id, true);
+
+        $customer = Customer::factory()->create(['status' => 'active']);
+        $intakeId = app(WorkshopActions::class)->saveIntake($admin->id, null, 0, (string) Str::uuid(), [
+            'branch_id' => $branchId,
+            'customer_id' => $customer->id,
+            'equipment_description' => 'معدة اختبار التصدير',
+            'serial_number' => 'SN-AUD-'.Str::random(6),
+            'accessories' => 'كابل تشغيل',
+            'reported_fault' => 'عطل اختباري للتصدير',
+            'arrival_condition' => 'حالة وصول جيدة جدًا',
+            'location' => 'مخزن استلام الورش',
+            'customer_owned' => true,
+        ]);
+        $iv = (int) DB::table('workshop_intakes')->where('id', $intakeId)->value('version');
+        app(WorkshopActions::class)->receive($admin->id, $intakeId, $iv, (string) Str::uuid(), now('Africa/Cairo')->toIso8601String(), 'إقرار استلام للاختبار');
+        $iv2 = (int) DB::table('workshop_intakes')->where('id', $intakeId)->value('version');
+        $jobId = app(WorkshopActions::class)->createJob($admin->id, $intakeId, $iv2, (string) Str::uuid(), $workshopId, 'normal', 'billable');
+        $jv = (int) DB::table('workshop_jobs')->where('id', $jobId)->value('version');
+        app(WorkshopActions::class)->assign($admin->id, $jobId, $jv, $workshopId, $admin->id, 'تعيين فني للاختبار');
+
+        $response = $this->get('/workshops/exports/xlsx');
+        $response->assertOk();
+        $file = $response->baseResponse->getFile()->getPathname();
+        $values = IOFactory::load($file)->getActiveSheet()->toArray();
+        $flat = implode(' ', array_merge(...$values));
+        self::assertStringContainsString($admin->name, $flat);
+        self::assertStringContainsString('قيد الفحص والتشخيص', $flat);
+        self::assertStringContainsString('مدفوع', $flat);
+    }
+
+    public function test_temporary_outs_page_resets_pagination_on_filter_change(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->makeBranch();
+        $this->actingAs($admin);
+
+        Livewire::test(TemporaryOutsPage::class)
+            ->set('paginators.page', 3)
+            ->set('search', 'اختبار')
+            ->assertSet('paginators.page', 1)
+            ->set('paginators.page', 2)
+            ->set('kindFilter', 'rental')
+            ->assertSet('paginators.page', 1)
+            ->set('paginators.page', 2)
+            ->set('statusFilter', 'open')
+            ->assertSet('paginators.page', 1)
+            ->set('paginators.page', 2)
+            ->set('overdueOnly', true)
+            ->assertSet('paginators.page', 1);
+    }
+
+    public function test_product_form_suggested_sku_and_name_handle_non_numeric_ids(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->actingAs($admin);
+
+        Livewire::test(ProductFormPage::class)
+            ->set('form.category_id', 'not-an-id')
+            ->set('form.brand_id', 'invalid')
+            ->call('generateSuggestedSku')
+            ->call('composeSuggestedName')
+            ->assertOk();
+    }
+
+    public function test_unsaved_tender_page_returns_422_instead_of_type_error(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->makeBranch();
+        $this->actingAs($admin);
+
+        Livewire::test(TenderPage::class)
+            ->call('saveAttachment')
+            ->assertHasErrors(['operation']);
+
+        Livewire::test(TenderPage::class)
+            ->call('importBoq')
+            ->assertHasErrors(['operation']);
+    }
+
+    public function test_roles_page_renders_validation_summary_on_invalid_role(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->actingAs($admin);
+
+        Livewire::test(RolesPage::class)
+            ->call('startCreatingRole')
+            ->set('roleName', 'مدير النظام')
+            ->call('createRole')
+            ->assertHasErrors(['roleName'])
+            ->assertSee('data-erp-validation', false);
     }
 }

@@ -211,7 +211,7 @@
                             <td class="tabular-nums">{{ $row->settled_amount }}</td>
                             <td class="tabular-nums">{{ $row->credited_amount }}</td>
                             <td class="font-semibold tabular-nums">{{ $row->remaining_amount }}</td>
-                            <td class="tabular-nums">{{ $row->days_overdue ?? max(0,now('Africa/Cairo')->startOfDay()->diffInDays(\Carbon\CarbonImmutable::parse($row->due_date),false)*-1) }} يوم</td>
+                            <td class="tabular-nums">{{ $row->days_overdue ?? ($row->due_date ? max(0,now('Africa/Cairo')->startOfDay()->diffInDays(\Carbon\CarbonImmutable::parse($row->due_date),false)*-1) : 0) }} يوم</td>
                             <td>
                                 @if(in_array($row->source_type ?? '', ['supplier_invoice', 'customer_invoice'], true))
                                     <flux:button size="xs" variant="ghost" :href="route('financial.invoices.show', [$row->source_type === 'supplier_invoice' ? 'supplier' : 'customer', $row->source_id])" wire:navigate>الفاتورة</flux:button>
@@ -249,7 +249,7 @@
                             <div><dt>القيمة الأصلية</dt><dd><bdi>{{ $row->original_amount }} ج.م</bdi></dd></div>
                             <div><dt>المسدد</dt><dd><bdi>{{ $row->settled_amount }} ج.م</bdi></dd></div>
                             <div><dt>المصحح</dt><dd><bdi>{{ $row->credited_amount }} ج.م</bdi></dd></div>
-                            <div><dt>العمر</dt><dd>{{ max(0,now('Africa/Cairo')->startOfDay()->diffInDays(\Carbon\CarbonImmutable::parse($row->due_date),false)*-1) }} يوم</dd></div>
+                            <div><dt>العمر</dt><dd>{{ $row->due_date ? max(0,now('Africa/Cairo')->startOfDay()->diffInDays(\Carbon\CarbonImmutable::parse($row->due_date),false)*-1) : 0 }} يوم</dd></div>
                         </dl>
                         <footer><span>الرصيد المتبقي</span><strong><bdi>{{ $row->remaining_amount }} ج.م</bdi></strong></footer>
                     </article>

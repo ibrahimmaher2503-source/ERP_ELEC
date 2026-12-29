@@ -2,7 +2,7 @@
     <x-ui.panel>
         <div class="workshop-section-heading"><div><h2>تسليم المعدة وإقفال العهدة</h2><p>يسجل التسليم الحالة والملحقات والمستلم، ويصدر محضرًا محفوظًا مع أمر الإصلاح.</p></div></div>
         @forelse($deliveries as $handover)
-            <dl class="grid gap-4 sm:grid-cols-3"><div><dt>المستلم</dt><dd>{{ $handover->recipient }}</dd></div><div><dt>الحالة عند التسليم</dt><dd>{{ $handover->final_condition }}</dd></div><div><dt>وقت التسليم</dt><dd>{{ \Carbon\CarbonImmutable::parse($handover->delivered_at)->setTimezone('Africa/Cairo')->format('Y-m-d H:i') }}</dd></div></dl>
+            <dl class="grid gap-4 sm:grid-cols-3"><div><dt>المستلم</dt><dd>{{ $handover->recipient }}</dd></div><div><dt>الحالة عند التسليم</dt><dd>{{ $handover->final_condition }}</dd></div><div><dt>وقت التسليم</dt><dd>{{ $handover->delivered_at ? \Carbon\CarbonImmutable::parse($handover->delivered_at)->setTimezone('Africa/Cairo')->format('Y-m-d H:i') : '—' }}</dd></div></dl>
             @if($access->allows(auth()->id(),$w->branch_id,'document_view'))<flux:button class="mt-4" icon="arrow-down-tray" :href="route('workshops.official',[$w->id,'delivery',$handover->id])">محضر التسليم PDF</flux:button>@endif
         @empty
             @if(!in_array($w->status,['verified','rejected']))<p class="workshop-hint">التسليم متاح بعد التحقق الفني المعتمد، أو في مسار الإعادة دون إصلاح. الحالة الحالية: @include('workshops.status',['status'=>$w->status])</p>@endif

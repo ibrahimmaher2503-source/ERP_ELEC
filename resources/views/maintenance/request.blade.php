@@ -52,7 +52,7 @@
         <x-ui.panel>
             <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div><dt class="text-sm text-slate-500">العميل</dt><dd class="mt-1">{{ $r->customer_name }}</dd></div>
-                <div><dt class="text-sm text-slate-500">الأولوية</dt><dd class="mt-1">{{ ['low'=>'منخفضة','normal'=>'عادية','high'=>'عالية','urgent'=>'عاجلة'][$r->priority] }}</dd></div>
+                <div><dt class="text-sm text-slate-500">الأولوية</dt><dd class="mt-1">{{ ['low'=>'منخفضة','normal'=>'عادية','high'=>'عالية','urgent'=>'عاجلة'][$r->priority] ?? $r->priority }}</dd></div>
                 <div><dt class="text-sm text-slate-500">المسؤول</dt><dd class="mt-1">{{ $people[$r->responsible_id] ?? 'مسؤول سابق، مرجع '.$r->responsible_id }}</dd></div>
                 <div><dt class="text-sm text-slate-500">الموقع</dt><dd class="mt-1">{{ collect($context['sites'])->firstWhere('id', $r->site_id)['label'] ?? 'غير محدد أو غير متاح' }}</dd></div>
                 <div><dt class="text-sm text-slate-500">جهة الاتصال</dt><dd class="mt-1">{{ collect($context['contacts'])->firstWhere('id', $r->contact_id)['name'] ?? 'غير محددة أو غير متاحة' }}</dd></div>
@@ -67,7 +67,7 @@
     @if($r)
         <x-ui.panel>
             <flux:heading size="lg">متابعة الطلب</flux:heading>
-            <p class="mt-2 text-sm text-slate-500">{{ ['draft'=>'احفظ بيانات البلاغ وقدمه للمراجعة. قبول الطلب وإنشاء أمر العمل خطوتان مستقلتان.','submitted'=>'الطلب لدى مسؤول الموافقة، وبعد قبوله يمكن إنشاء أمر العمل.','accepted'=>'الطلب مقبول. أنشئ أمر العمل لتجهيز التنفيذ.','work_order_created'=>'انتقل لأمر العمل لمتابعة التنفيذ.','rejected'=>'يمكن للمخول إعادة فتح الطلب مع تسجيل السبب.','cancelled'=>'الطلب ملغي مع الاحتفاظ ببياناته.'][$r->status] }}</p>
+            <p class="mt-2 text-sm text-slate-500">{{ ['draft'=>'احفظ بيانات البلاغ وقدمه للمراجعة. قبول الطلب وإنشاء أمر العمل خطوتان مستقلتان.','submitted'=>'الطلب لدى مسؤول الموافقة، وبعد قبوله يمكن إنشاء أمر العمل.','accepted'=>'الطلب مقبول. أنشئ أمر العمل لتجهيز التنفيذ.','work_order_created'=>'انتقل لأمر العمل لمتابعة التنفيذ.','rejected'=>'يمكن للمخول إعادة فتح الطلب مع تسجيل السبب.','cancelled'=>'الطلب ملغي مع الاحتفاظ ببياناته.'][$r->status] ?? '' }}</p>
             <div class="mt-4 flex flex-wrap gap-2">
                 @if($r->status === 'submitted' && $access->allows(auth()->id(), $r->branch_id, 'request_approve'))<flux:button variant="primary" wire:key="maintenance-state-accept" wire:click="changeState('accept')" wire:loading.attr="disabled">قبول الطلب</flux:button>@endif
                 @if($r->status === 'accepted' && $access->allows(auth()->id(), $r->branch_id, 'workorder_manage'))<flux:button variant="primary" wire:key="maintenance-create-work-order" wire:click="createWorkOrder" wire:loading.attr="disabled">إنشاء أمر العمل</flux:button>@endif

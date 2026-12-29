@@ -556,7 +556,7 @@
                         <div class="flex justify-between gap-3"><dt class="text-slate-500">تاريخ الإنشاء</dt><dd class="tabular-nums"><bdi>{{ \Carbon\CarbonImmutable::parse($doc->created_at)->timezone('Africa/Cairo')->format('Y/m/d H:i') }}</bdi></dd></div>
                         @if($doc->approved_by)
                             <div class="flex justify-between gap-3"><dt class="text-slate-500">المُعتمِد</dt><dd><x-erp.user-name :id="$doc->approved_by" /></dd></div>
-                            <div class="flex justify-between gap-3"><dt class="text-slate-500">وقت الاعتماد</dt><dd class="tabular-nums"><bdi>{{ \Carbon\CarbonImmutable::parse($doc->approved_at)->timezone('Africa/Cairo')->format('Y/m/d H:i') }}</bdi></dd></div>
+                            <div class="flex justify-between gap-3"><dt class="text-slate-500">وقت الاعتماد</dt><dd class="tabular-nums"><bdi>{{ $doc->approved_at ? \Carbon\CarbonImmutable::parse($doc->approved_at)->timezone('Africa/Cairo')->format('Y/m/d H:i') : '—' }}</bdi></dd></div>
                         @endif
                     </dl>
                 </x-erp.section-card>
