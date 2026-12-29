@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 class QuotationDetailsPage extends Component
@@ -136,8 +137,17 @@ class QuotationDetailsPage extends Component
 
     public function uploadDocument(): void
     {
-        app(QuotationDocuments::class)->upload(auth()->id(), $this->recordId, $this->version, $this->document);
-        $this->document = null;
+        $this->validate([
+            'document' => ['required', 'file', 'max:10240', 'mimes:pdf,png,jpg,jpeg'],
+        ]);
+        try {
+            app(QuotationDocuments::class)->upload(auth()->id(), $this->recordId, $this->version, $this->document);
+        } finally {
+            if ($this->document instanceof TemporaryUploadedFile) {
+                $this->document->delete();
+            }
+            $this->document = null;
+        }
         $this->version = Quotation::findOrFail($this->recordId)->version;
         session()->flash('status', 'تم حفظ المرفق الداخلي.');
     }

@@ -139,7 +139,9 @@ class SalesOrderFormPage extends Component
     public function updatedPaymentTermId($value): void
     {
         $this->authorizeCurrentAction();
-        $term = $value !== '' ? QuotationTerm::where('kind', 'payment')->where('active', true)->find($value) : null;
+        $term = ctype_digit((string) $value)
+            ? QuotationTerm::where('kind', 'payment')->where('active', true)->find((int) $value)
+            : null;
         if ($term) {
             $this->form['payment_terms'] = $term->body;
             $this->dispatch('sales-order-dirty');
@@ -149,7 +151,9 @@ class SalesOrderFormPage extends Component
     public function updatedDeliveryTermId($value): void
     {
         $this->authorizeCurrentAction();
-        $term = $value !== '' ? QuotationTerm::where('kind', 'delivery')->where('active', true)->find($value) : null;
+        $term = ctype_digit((string) $value)
+            ? QuotationTerm::where('kind', 'delivery')->where('active', true)->find((int) $value)
+            : null;
         if ($term) {
             $this->form['delivery_terms'] = $term->body;
             $this->dispatch('sales-order-dirty');

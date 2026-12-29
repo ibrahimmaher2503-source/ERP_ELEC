@@ -17,6 +17,7 @@ use App\Modules\Sales\Domain\QuotationTerm;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 class QuotationFormPage extends Component
@@ -84,7 +85,9 @@ class QuotationFormPage extends Component
         }
         if (in_array($key, ['payment_term_id', 'delivery_term_id'], true)) {
             $kind = str_starts_with($key, 'payment') ? 'payment' : 'delivery';
-            $term = QuotationTerm::where('kind', $kind)->where('active', true)->find($value);
+            $term = ctype_digit((string) $value)
+                ? QuotationTerm::where('kind', $kind)->where('active', true)->find((int) $value)
+                : null;
             $this->form[$kind.'_terms'] = $term?->body ?? '';
         }
     }
@@ -184,7 +187,18 @@ class QuotationFormPage extends Component
 
     public function previewImport(): void
     {
-        $this->importPreview = app(QuotationLineImportDefinition::class)->preview(auth()->id(), $this->importFile, $this->form['quotation_date']);
+        $this->importPreview = [];
+        $this->validate([
+            'importFile' => ['required', 'file', 'extensions:xlsx', 'max:10240'],
+        ]);
+        try {
+            $this->importPreview = app(QuotationLineImportDefinition::class)->preview(auth()->id(), $this->importFile, (string) ($this->form['quotation_date'] ?? ''));
+        } finally {
+            if ($this->importFile instanceof TemporaryUploadedFile) {
+                $this->importFile->delete();
+            }
+            $this->importFile = null;
+        }
     }
 
     public function applyImport(): void

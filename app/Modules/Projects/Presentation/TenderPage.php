@@ -16,9 +16,11 @@ use App\Modules\Projects\Application\TenderDocuments;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -135,9 +137,17 @@ final class TenderPage extends Component
         $this->version = $this->row()->version;
     }
 
-    private function local(string $value): string
+    private function local(?string $value): string
     {
-        return $value === '' ? '' : CarbonImmutable::parse($value, 'Africa/Cairo')->toIso8601String();
+        $trimmed = trim((string) ($value ?? ''));
+        if ($trimmed === '') {
+            return '';
+        }
+        try {
+            return CarbonImmutable::parse($trimmed, 'Africa/Cairo')->toIso8601String();
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['operation' => 'صيغة التاريخ أو الوقت غير صالحة.']);
+        }
     }
 
     private function line(): array
@@ -176,17 +186,28 @@ final class TenderPage extends Component
     {
         $dates = $this->form['deadlines'];
         foreach ($dates as &$v) {
-            $v = $this->local($v);
+            $v = $this->local((string) ($v ?? ''));
         }app(TenderActions::class)->event(auth()->id(), $this->tenderId, $this->version, $this->eventKind, $this->reason, $this->eventDocument ? (int) $this->eventDocument : null, $dates);
         $this->reload();
     }
 
     public function saveAttachment(): void
     {
-        app(TenderDocuments::class)->upload(auth()->id(), $this->tenderId, $this->version, $this->uploadKey, $this->uploadTitle, $this->uploadClassification, $this->file);
-        $this->uploadKey = (string) Str::uuid();
-        $this->reset('file');
-        $this->reload();
+        $this->validate([
+            'uploadTitle' => ['required', 'string', 'max:200'],
+            'uploadClassification' => ['required', 'in:general,technical,financial,submission,award,guarantee,addendum'],
+            'file' => ['required', 'file', 'mimes:pdf,png,jpg,jpeg', 'max:10240'],
+        ]);
+        try {
+            app(TenderDocuments::class)->upload(auth()->id(), $this->tenderId, $this->version, $this->uploadKey, $this->uploadTitle, $this->uploadClassification, $this->file);
+            $this->uploadKey = (string) Str::uuid();
+            $this->reload();
+        } finally {
+            if ($this->file instanceof TemporaryUploadedFile) {
+                $this->file->delete();
+            }
+            $this->reset('file');
+        }
     }
 
     public function loadTechnical(): void
@@ -246,7 +267,7 @@ final class TenderPage extends Component
     public function submitBid(): void
     {
         $d = $this->submission;
-        $d['submitted_at'] = $this->local($d['submitted_at']);
+        $d['submitted_at'] = $this->local((string) ($d['submitted_at'] ?? ''));
         app(TenderBids::class)->submit(auth()->id(), $this->tenderId, $this->version, $this->submissionKey, $d);
         $this->reload();
     }
@@ -312,7 +333,17 @@ final class TenderPage extends Component
 
     public function importBoq(): void
     {
-        $this->technical['lines'] = app(TenderBoq::class)->preview(auth()->id(), $this->tenderId, $this->boq);
+        $this->validate([
+            'boq' => ['required', 'file', 'extensions:xlsx', 'max:10240'],
+        ]);
+        try {
+            $this->technical['lines'] = app(TenderBoq::class)->preview(auth()->id(), $this->tenderId, $this->boq);
+        } finally {
+            if ($this->boq instanceof TemporaryUploadedFile) {
+                $this->boq->delete();
+            }
+            $this->reset('boq');
+        }
     }
 
     public function exception($e, $stopPropagation): void

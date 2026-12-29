@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 final class AttendancePage extends Component
@@ -148,8 +149,9 @@ final class AttendancePage extends Component
         }
     }
 
-    private function localTime(string $time): string
+    private function localTime(?string $time): string
     {
+        $time = (string) ($time ?? '');
         Validator::make(compact('time'), ['time' => 'required|date_format:Y-m-d\TH:i'])->validate();
         $date = CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $time, 'Africa/Cairo');
         abort_unless($date->format('Y-m-d\TH:i') === $time, 422, 'الوقت المحلي غير موجود.');
@@ -211,8 +213,17 @@ final class AttendancePage extends Component
 
     public function import(): void
     {
-        $result = app(AttendanceImport::class)->import(auth()->id(), $this->file);
-        $this->reset('file');
+        $this->validate([
+            'file' => ['required', 'file', 'max:2048', 'mimetypes:text/plain,text/csv,application/csv,application/vnd.ms-excel'],
+        ]);
+        try {
+            $result = app(AttendanceImport::class)->import(auth()->id(), $this->file);
+        } finally {
+            if ($this->file instanceof TemporaryUploadedFile) {
+                $this->file->delete();
+            }
+            $this->reset('file');
+        }
         session()->flash('status', 'تم استيراد '.count($result['punch_ids']).' واقعة؛ التكرارات تحتفظ بالسجل الأصلي.');
     }
 
