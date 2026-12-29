@@ -112,9 +112,11 @@
                 <div class="mb-4"><flux:input wire:model.live.debounce.300ms="productSearch" icon="magnifying-glass" label="ابحث عن صنف" placeholder="اكتب اسم الصنف أو رمزه ليظهر في القوائم أدناه" clearable /><p class="mt-1 text-xs text-slate-500" wire:loading.remove wire:target="productSearch">{{ count($products) }} صنف ظاهر في القائمة@if($productSearch !== '') · نتائج البحث عن «{{ $productSearch }}»@endif</p><p class="mt-1 text-xs text-slate-500" wire:loading wire:target="productSearch">جارٍ البحث…</p></div>
                 <div class="space-y-3">
                     @foreach($form['lines'] as $i=>$line)
-                        @php($picked = collect($products)->firstWhere('id',(int)($line['product_id']?:0)))
-                        @php($balance = $availability[(int)($line['product_id']?:0)] ?? null)
-                        @php($savedLine = $lines->firstWhere('product_id',(int)($line['product_id']?:0)))
+                        @php
+                            $picked = collect($products)->firstWhere('id', (int) ($line['product_id'] ?: 0));
+                            $balance = $availability[(int) ($line['product_id'] ?: 0)] ?? null;
+                            $savedLine = $lines->firstWhere('product_id', (int) ($line['product_id'] ?: 0));
+                        @endphp
                         <div class="inventory-line" wire:key="line-{{ $i }}">
                             <div class="inventory-line-grid">
                                 <flux:select label="الصنف" wire:model.live="form.lines.{{ $i }}.product_id" required search-model="productSearch"><option value="">اختر الصنف…</option>@if($line['product_id'] && !collect($products)->contains('id',(int)$line['product_id']))<option value="{{ $line['product_id'] }}">{{ $savedLine?->product_name ?? '#'.$line['product_id'] }}</option>@endif @foreach($products as $p)<option value="{{ $p['id'] }}">{{ $p['sku'] }} · {{ $p['name'] }} ({{ $p['unit_name'] }})</option>@endforeach</flux:select>
